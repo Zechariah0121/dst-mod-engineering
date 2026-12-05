@@ -3,7 +3,7 @@
   "tools": [
     {
       "name": "search_kb",
-      "description": "Discover current public knowledge across four families and registered task guides. Default reviewer reading returns relevant complete original body objects with Scope, corrections and independent source state. Explicit projection=coding or mode=coding retains legacy admission. scope_logic combines supported explicit filters.",
+      "description": "Discover current public knowledge across four families and registered task guides. Default reviewer reading returns relevant complete original body objects with Scope, corrections and independent source state. Guide excerpts include their headings and authored verification notes where available. Explicit projection=coding or mode=coding retains legacy admission. scope_logic combines supported explicit filters.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -144,7 +144,7 @@
           "source_epoch": {
             "type": "string",
             "maxLength": 160,
-            "description": "Explicit legacy source-verified environment. Omit to read current public package independently of source preparation."
+            "description": "Explicit legacy source-verified environment. Source-dependent requests without an epoch use the prepared default environment."
           }
         },
         "required": [],
@@ -159,7 +159,7 @@
     },
     {
       "name": "lookup_api",
-      "description": "Navigate authored API identities across all families by default. Qualified identities match their complete owner; bare names group symbol/owner/file/visibility without merging file-local and exported identities. Supports require(\"module\").field. Use each executable followup to read its complete contract; navigation does not establish a public API or current behavior.",
+      "description": "Navigate authored API identities across all families by default. Qualified identities match their complete owner; bare names group symbol/owner/file/visibility without merging file-local and exported identities. Supports require(\"module\").field. Followup.kind identifies a source locator, behavior contract or other registered identity; navigation does not establish a public API or current behavior.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -229,7 +229,7 @@
           "source_epoch": {
             "type": "string",
             "maxLength": 160,
-            "description": "Explicit legacy source-verified environment. Omit to read current public package independently of source preparation."
+            "description": "Explicit legacy source-verified environment. Source-dependent requests without an epoch use the prepared default environment."
           }
         },
         "required": [
@@ -246,7 +246,7 @@
     },
     {
       "name": "get_entry",
-      "description": "Read a current public knowledge or guide ID without source preparation. Default reviewer preserves complete Scope, corrections and typed owner objects. Follow content-bound continuation unchanged, or select a relative JSON pointer. Explicit coding or source_epoch retains the legacy source-verified contract.",
+      "description": "Read complete public review objects by default, including for current-package decision or reviewer views. Follow each continuation unchanged or select a record-relative JSON pointer. Explicit view=evidence lists source references through the prepared service, even with purpose=review. Use resolve_evidence for one reference; evidence manifests take no pointer or cursor. Explicit coding or source_epoch retains legacy source checks and admission.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -267,7 +267,8 @@
               "decision",
               "reviewer",
               "evidence"
-            ]
+            ],
+            "description": "Current public records use whole-object reviewer delivery. Evidence selects a prepared source reference manifest, with no pointer or cursor."
           },
           "purpose": {
             "type": "string",
@@ -286,12 +287,13 @@
           "max_bytes": {
             "type": "integer",
             "minimum": 1000,
-            "maximum": 64000
+            "maximum": 64000,
+            "description": "Complete response budget. Defaults to 24000 for public review and 64000 for evidence."
           },
           "source_epoch": {
             "type": "string",
             "maxLength": 160,
-            "description": "Explicit legacy source-verified environment. Omit to read current public package independently of source preparation."
+            "description": "Explicit legacy source-verified environment. Source-dependent requests without an epoch use the prepared default environment."
           }
         },
         "required": [
@@ -342,7 +344,7 @@
           "source_epoch": {
             "type": "string",
             "maxLength": 160,
-            "description": "Explicit legacy source-verified environment. Omit to read current public package independently of source preparation."
+            "description": "Explicit legacy source-verified environment. Source-dependent requests without an epoch use the prepared default environment."
           }
         },
         "required": [
@@ -405,7 +407,7 @@
           "source_epoch": {
             "type": "string",
             "maxLength": 160,
-            "description": "Explicit legacy source-verified environment. Omit to read current public package independently of source preparation."
+            "description": "Explicit legacy source-verified environment. Source-dependent requests without an epoch use the prepared default environment."
           }
         },
         "required": [
@@ -436,7 +438,7 @@
           "source_epoch": {
             "type": "string",
             "maxLength": 160,
-            "description": "Explicit legacy source-verified environment. Omit to read current public package independently of source preparation."
+            "description": "Explicit legacy source-verified environment. Source-dependent requests without an epoch use the prepared default environment."
           }
         },
         "required": [],
@@ -471,7 +473,7 @@
           "source_epoch": {
             "type": "string",
             "maxLength": 160,
-            "description": "Explicit legacy source-verified environment. Omit to read current public package independently of source preparation."
+            "description": "Explicit legacy source-verified environment. Source-dependent requests without an epoch use the prepared default environment."
           }
         },
         "required": [],
@@ -486,7 +488,7 @@
     },
     {
       "name": "get_context_bundle",
-      "description": "Select public knowledge and guide body objects for a task, preserving Scope and evidence limits. compact/normal/deep bound the whole response at 16000/32000/64000 bytes. Default reviewer uses current public package; explicit coding uses legacy admission.",
+      "description": "Select public knowledge and guide body objects for a task, preserving Scope and evidence limits. Guide excerpts include their headings and authored verification notes where available. compact/normal/deep bound the whole response at 16000/32000/64000 bytes. Default reviewer uses current public package; explicit coding uses legacy admission.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -533,7 +535,7 @@
           "source_epoch": {
             "type": "string",
             "maxLength": 160,
-            "description": "Explicit legacy source-verified environment. Omit to read current public package independently of source preparation."
+            "description": "Explicit legacy source-verified environment. Source-dependent requests without an epoch use the prepared default environment."
           }
         },
         "required": [
@@ -557,7 +559,7 @@
           "source_epoch": {
             "type": "string",
             "maxLength": 160,
-            "description": "Explicit legacy source-verified environment. Omit to read current public package independently of source preparation."
+            "description": "Explicit legacy source-verified environment. Source-dependent requests without an epoch use the prepared default environment."
           }
         },
         "required": [],

@@ -73,3 +73,15 @@ SpawnSchool 返回的 count 包含已排程、尚未生成的鱼。群导航与 
 ## 接入检查
 
 按本次功能检查装槽与参数生效、提钩和断线、收获形态及鱼群出生。新增水中鱼、库存鱼和群体时，核对各自加载入口、动画与退出行为；实际表现需在具体 Mod 中确认。
+
+## 同种海鱼为什么重量不同，柜子里该称哪条鱼
+
+同一种海鱼也会有不同重量。服务器在鱼生成时用该鱼种的 `weight_min`、`weight_max` 随机给每个实例设值。把鱼放进柜子后，Mod 用卷尺量的是动作完成时目标柜子里的原版整鱼。即使右键时柜子关着，或从右键到测量完成之间换了鱼，也在服务器的完成回调里枚举 `1` 到 `GetNumSlots()`，通过 `GetItemInSlot(slot)` 取当前格内实物，再对合格的实例调用 `item.components.weighable:GetWeight()`。普通鱼肉 `fishmeat`、`fishmeat_small` 没有 `weighable`，照常存放，测量时跳过。比较哪条鱼最重时使用原始读数。`GetWeightPercent()` 表示个体在本鱼种内的相对大小。
+
+只想量原版海鱼时，如果别的模组先在共享的 `require("prefabs/oceanfishdef").fish` 里登记了新鱼，而称重代码随后从这张表生成原版名单，它加的鱼也会被计为原版。对照 765779 原版 `scripts/prefabs/oceanfishdef.lua`，在自己的 Mod 中固定 18 个库存 prefab 的名单（`oceanfish_small_1_inv` 至 `oceanfish_small_9_inv`、`oceanfish_medium_1_inv` 至 `oceanfish_medium_9_inv`），按格内实物的 `item.prefab` 查名单，再确认实例有 `weighable` 和数值重量。淡水鱼 `pondfish` 和鳗鱼 `pondeel` 有实际重量、`weighable_fish` 标签和 `FISH` 称重类型。龙虾可以海钓也可以称重，属于 `wobster.lua` 家族。巨型作物也有 `weighable` 和重量。按物种和实例两项判断，可避开这些反例。
+
+海钓上来的鱼重量跟着哪个实体，要看转换入口。钓竿抛出的仍是原来水里的鱼，`fishcaught` 发出时也还是同一个实例。钓获落到可通行处时，新建对应的 `_inv` 库存鱼，并通过 `CopyWeighable` 交接重量与称重归属。钓获抛射直接落水会恢复原水中鱼，清除称重归属并保留原重量。已经拿到手的库存海鱼若被扔回不可通行的海水，会生成一条重新抽重的新鱼进入离开流程。若能再钓起它，读到的是新鱼的重量。普通收进柜格和保存读档会保留库存鱼的重量。原版 `Container:OnSave` 保存槽内有效且持久化的实物，`weighable:OnLoad` 用存档重量覆盖生成时的初始值，读档后继续读当前槽内那条鱼。若已宰杀或腐坏成鱼肉，就按替换后的实物筛选。
+
+《饥荒联机版》的原版鱼秤用海鱼的重量原值显示两位小数。`weighable:SetWeight()` 把重量向下截到两位。便携秤在 `SGwilson.lua` 使用 `%0.2f`，Wilson 英文和简中称重文案都没有附单位。奖杯鱼秤的数字动画用 `%06.2f`，两条路径都没有磅或千克换算。自定义柜子的显示单位由 Mod 决定，沿用原版读数时可写成「重量 154.32」。
+
+以上为 765779 原版源码核对。鱼的转换入口见 `scripts/prefabs/oceanfish.lua` 的库存落水与钓获落地回调，保存见 `scripts/components/container.lua` 和 `scripts/components/weighable.lua`，奖杯鱼秤见 `scripts/prefabs/trophyscale_fish.lua`。右键何时真正执行可续读[输入与动作](ui-actions-controls.md)，容器保存可续读[物品与关联](entity-identity.md)。

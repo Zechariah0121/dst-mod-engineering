@@ -1,6 +1,8 @@
 import argparse
 import json
+from pathlib import Path
 from .config import KBError,settings
+from .release_identity import release_identity
 from .service import Service
 from .validation import validate
 from .mcp_server import serve
@@ -21,6 +23,8 @@ def main():
         else:
             service=Service(args.config)
             result=service.reindex() if args.command=='reindex' else service.status()
+            if args.command == 'status':
+                result |= release_identity(Path(__file__).resolve().parents[2])
         print(json.dumps(result,ensure_ascii=False,indent=2))
     except (KBError,OSError,ValueError) as exc:
         print(json.dumps({'error':{'code':getattr(exc,'code','CONFIG_ERROR'),'message':str(exc)}},ensure_ascii=False))

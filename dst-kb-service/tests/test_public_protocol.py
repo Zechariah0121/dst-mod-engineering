@@ -184,6 +184,31 @@ class PublicProtocolTests(unittest.TestCase):
         self.assertEqual(specs['lookup_api']['inputSchema']['properties']['projection']['default'], 'reviewer')
         self.assertEqual(replies[3]['result'], {})
 
+    def test_explicit_evidence_routes_to_public_preparation_guard_without_config(self):
+        server = Server()
+        args = {'id': FACT, 'view': 'evidence', 'source_epoch': '759671', 'max_bytes': 1000}
+        try:
+            with patch('dst_kb.public_reader.PublicReader') as reader, \
+                    patch('dst_kb.mcp_server.resolve_epoch', side_effect=AssertionError('必须先走包的来源守卫')):
+                reader.return_value.call.return_value = {'view': 'evidence'}
+                self.assertEqual(server.call('get_entry', args), {'view': 'evidence'})
+                reader.return_value.call.assert_called_once_with('get_entry', args)
+        finally:
+            server.close()
+
+    def test_explicit_evidence_environment_is_budgeted_by_the_selected_service(self):
+        server = Server(self.config)
+        args = {'id': FACT, 'view': 'evidence', 'source_epoch': EPOCH, 'max_bytes': 1000}
+        data = {'view': 'evidence', 'withheld_reason': 'BYTE_BUDGET'}
+        try:
+            with patch('dst_kb.mcp_server.Service') as service:
+                service.return_value.get_entry.return_value = data
+                self.assertEqual(server.call('get_entry', args), data)
+                service.return_value.get_entry.assert_called_once_with(
+                    id=FACT, view='evidence', projection='reviewer', max_bytes=1000)
+        finally:
+            server.close()
+
     def test_research_lookup_protocol_and_cli_budget(self):
         args={'symbol':'UnregisteredResearchSymbol','family':'native_mechanism',
               'projection':'reviewer','max_bytes':1000,'source_epoch':EPOCH}

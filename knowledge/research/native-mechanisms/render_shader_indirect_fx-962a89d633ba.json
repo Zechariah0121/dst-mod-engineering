@@ -1,0 +1,841 @@
+{
+  "schema_version": "dst-mechanism-research/1",
+  "topic": "render_shader_indirect_fx",
+  "source_epoch": "762172",
+  "archive_sha256": "733a0f7f97ace5a76aa5acee95405a6ec01697d93d844eeb4ecce7c001306980",
+  "entries": [
+    {
+      "id": "EXP-RENDER-INDIRECT-FX-001",
+      "title": "MakeFx 的原版泛光表项、动画队列和本地生成事件",
+      "aliases": [
+        "MakeFx",
+        "startfx",
+        "SetFromProxy",
+        "SetBloomEffectHandle",
+        "animqueueover",
+        "fx_spawned"
+      ],
+      "engineering_question": "哪类原版 FX 表项向本地 AnimState 提交显式泛光，原版调用方如何生成，以及动画队列怎样结束？",
+      "knowledge_status": "research",
+      "retrieval_status": "restricted",
+      "coding_status": "hold",
+      "scope": {
+        "source_epoch": "762172",
+        "game_version": "762172",
+        "steam_buildid": "26474873",
+        "observed_date": "2026-11-14",
+        "evidence": "current_local_archive_static_lua",
+        "runtime_verified": false,
+        "environment": "scripts/prefabs/fx.lua 的 MakeFx 显式泛光、动画队列与回调时序，以及所列原版表项和实际调用。",
+        "historical_dependencies": [
+          "原版 EntityScript 的模拟及静态调度器负责启动任务和任务取消。",
+          "已有 N005-UI-C05 /claims/3–6 记录资产类型、代理与本地实体、动画结束回收及 t.fn。这里复用该合同。"
+        ],
+        "exclusions": [
+          "自定义 t.fn 的实现按调用方核对。图形后端、原生代理复制及不同端的实际显示结果超出证据范围。",
+          "fx_spawned 的动态或原生消费者以及模式专用资源是否载入需另证。"
+        ]
+      },
+      "claims": [
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-001-C01",
+          "kind": "NSF",
+          "statement": "工厂消费 scripts/fx.lua 的条目生成 Prefab。已有工厂合同的资产分支为 ANIM 或 DYNAMIC_ANIM 与 PKGREF。",
+          "evidence_refs": [
+            "RIF-F01",
+            "RIF-F06"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-001-C02",
+          "kind": "NSF",
+          "statement": "现有代理和本地实体是两套寿命。含可视主机在内的非专服实例排零延时 startfx。update_while_paused 选择静态任务，其余用模拟任务。原版调度器为对应时钟选择未来 tick。",
+          "evidence_refs": [
+            "RIF-F05",
+            "RIF-F06",
+            "RIF-T01",
+            "RIF-T02",
+            "RIF-T05"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-001-C03",
+          "kind": "NSF",
+          "statement": "startfx 新建本地 Transform/AnimState、禁止睡眠与保存。若代理有父节点则挂同一父节点，然后 Transform:SetFromProxy(proxy.GUID)。同时具备 t.autorotate 和父节点时，另取父节点的旋转。",
+          "evidence_refs": [
+            "RIF-F02"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-001-C04",
+          "kind": "NSF",
+          "statement": "本地 AnimState 播放 FunctionOrValue(t.anim)。t.bloom 为真时提交 SetBloomEffectHandle(\"shaders/anim.ksh\")。lavaarena_portal_player_fx 与 ember_short_fx 都有 bloom=true。工厂没有直接创建 VFXEffect。",
+          "evidence_refs": [
+            "RIF-F02",
+            "RIF-F03",
+            "RIF-F04",
+            "RIF-F07",
+            "RIF-F08"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-001-C05",
+          "kind": "NSF",
+          "statement": "本地表现依 t.animqueue 选择 animqueueover 或 animover 回收。ember_short_fx 用 pre 作为首段且启用 animqueue，立即执行的 t.fn 追加非循环 loop 和 pst。主模拟在熔炉地板实例上安排周期任务，生成 ember_short_fx 并把代理挂到地板。",
+          "evidence_refs": [
+            "RIF-F04",
+            "RIF-F06",
+            "RIF-F08",
+            "RIF-F09",
+            "RIF-F10"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-001-C06",
+          "kind": "NSF",
+          "statement": "startfx 若得到 TheWorld，在安排延迟回调或执行即时回调之后发 fx_spawned，事件数据为本地动画实体。主模拟代理有一秒任务；EntityScript:Remove 取消该实体待执行任务。本地实体使用自己的动画事件清理。",
+          "evidence_refs": [
+            "RIF-F04",
+            "RIF-F06",
+            "RIF-T01",
+            "RIF-T02",
+            "RIF-T03",
+            "RIF-T04"
+          ]
+        }
+      ],
+      "api_contracts": [
+        {
+          "symbol": "MakeFx",
+          "source_file": "scripts/prefabs/fx.lua",
+          "visibility": "local Lua function",
+          "parameters": [
+            "t"
+          ],
+          "returns": "Prefab(t.name, fn, assets)",
+          "preconditions": "t 为工厂数据。可见端构造需要 t.bank、t.build 和可求值的 t.anim；任务和端别由游戏对象提供。",
+          "side_effects": "按 build 类型声明动画资产，返回带网络代理构造函数的 prefab。启动本地表现时调用另一个构造函数。",
+          "lifecycle": "非专服端排零延时启动。主模拟代理有一秒任务，本地动画由自己的结束事件管理。",
+          "evidence_refs": [
+            "RIF-F01",
+            "RIF-F02",
+            "RIF-F03",
+            "RIF-F04",
+            "RIF-F05",
+            "RIF-F06"
+          ],
+          "unknowns": [
+            "资源或动画名错误时的原生失败行为待验证。"
+          ]
+        },
+        {
+          "symbol": "startfx",
+          "source_file": "scripts/prefabs/fx.lua",
+          "visibility": "local Lua function",
+          "parameters": [
+            "proxy"
+          ],
+          "returns": "无显式返回值",
+          "preconditions": "由工厂代理调度。proxy 提供 GUID 和 entity，父节点可为空。",
+          "side_effects": "创建本地动画实体，应用配置和可选 bloom handle、声音及回调。TheWorld 存在时发出 fx_spawned，若 t.fn 被安排为任务则事件仍在当前 startfx 内发出。",
+          "lifecycle": "t.animqueue 决定结束监听。t.fn 无 fntime 时即时执行，有 fntime 时由本地实体排任务。完成即时回调或登记延迟回调后，在存在 TheWorld 时推动 fx_spawned。",
+          "evidence_refs": [
+            "RIF-F02",
+            "RIF-F03",
+            "RIF-F04",
+            "RIF-F05"
+          ],
+          "unknowns": [
+            "客户端首次位置、父实体先移除及代理先移除时的实际画面待验证。"
+          ]
+        }
+      ],
+      "mechanism_steps": [
+        {
+          "step": 1,
+          "description": "从数据表登记 Prefab，生成时初始化网络代理。",
+          "evidence_refs": [
+            "RIF-F01",
+            "RIF-F05",
+            "RIF-F06"
+          ]
+        },
+        {
+          "step": 2,
+          "description": "非专服端的后续任务创建本地 AnimState，用代理 GUID 复制姿态并播放条目动画。",
+          "evidence_refs": [
+            "RIF-F02",
+            "RIF-F03",
+            "RIF-F05",
+            "RIF-T01",
+            "RIF-T02",
+            "RIF-T05"
+          ]
+        },
+        {
+          "step": 3,
+          "description": "条目决定是否提交泛光句柄、使用哪种动画结束事件，以及是否追加动画。世界事件在即时回调返回或延迟回调完成登记后发出。",
+          "evidence_refs": [
+            "RIF-F04",
+            "RIF-F06",
+            "RIF-F07",
+            "RIF-F08"
+          ]
+        }
+      ],
+      "unknowns": [
+        "Lua 的 SetBloomEffectHandle 调用能定位动画泛光入口；实际渲染 pass、编译参数和 GPU 输出待验证。",
+        "代理复制时间、后加入客户端及代理父级变化时的表现仍需联机验证。",
+        "所查原版 Lua 中，lavaarena_portal.lua 仅列出 lavaarena_portal_player_fx 的依赖。当前证据可确认泛光配置，独立的实际生成路径尚待取证。"
+      ]
+    },
+    {
+      "id": "EXP-RENDER-INDIRECT-FX-002",
+      "title": "GroundPounder 环 FX 同步生成与点位 FX 延迟读字段",
+      "aliases": [
+        "GroundPounder:GroundPound",
+        "GroundPounder:DestroyPoints",
+        "GroundPounder:DestroyRing",
+        "groundpoundringfx",
+        "groundpoundfx",
+        "fxRings"
+      ],
+      "engineering_question": "一次震地前临时修改两个 FX 字段并在 GroundPound 返回时恢复，环和点位各会读到什么值？",
+      "knowledge_status": "research",
+      "retrieval_status": "restricted",
+      "coding_status": "hold",
+      "scope": {
+        "source_epoch": "762172",
+        "game_version": "762172",
+        "steam_buildid": "26474873",
+        "observed_date": "2026-11-14",
+        "evidence": "current_local_archive_static_lua",
+        "runtime_verified": false,
+        "environment": "原版主模拟使用 GroundPounder:GroundPound 的可见 FX 入口，Bearger 为实际环模式消费者。",
+        "historical_dependencies": [
+          "DoTaskInTime 是挂在震地实体上的游戏模拟任务，原版 scheduler 将零延时安排到未来 tick。"
+        ],
+        "exclusions": [
+          "离屏旧方法、Mod 覆写后的地图谓词和各地形的实际画面超出证据范围。"
+        ]
+      },
+      "claims": [
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-002-C01",
+          "kind": "NSF",
+          "statement": "初始 groundpoundfx 是 groundpound_fx，groundpoundringfx 是 groundpoundring_fx，usePointMode 默认 true。GroundPound 先读当前环名，同步 SpawnPrefab 并放到 pt.x、0、pt.z。pt 缺省取 owner 位置。",
+          "evidence_refs": [
+            "RIF-G01",
+            "RIF-G02"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-002-C02",
+          "kind": "NSF",
+          "statement": "GroundPound 按环用 self.inst:DoTaskInTime 排 OnDestroyPoints 或 OnDestroyRing，把组件 self、点集、计算好的开关传进去。spawnfx 用 i <= (self.fxRings or self.numRings) 算出。首环延时为 0，调度器最早选当前模拟 tick 加 1。",
+          "evidence_refs": [
+            "RIF-G03",
+            "RIF-G04",
+            "RIF-T02",
+            "RIF-T05"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-002-C03",
+          "kind": "NSF",
+          "statement": "两种回调调用同一组件的 DestroyPoints / DestroyRing。对点位 FX，两者都要求 spawnfx 且采样点为陆地、非码头，此时才读 self.groundpoundfx 并把生成物放在 x、0、z。",
+          "evidence_refs": [
+            "RIF-G03",
+            "RIF-G05",
+            "RIF-G06"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-002-C04",
+          "kind": "EI",
+          "statement": "在默认路径且期间没有其他字段写入时，本次同步 SpawnPrefab 读取调用时的环名。调用后立即恢复 groundpoundfx 时，尚未执行的环任务按执行当时的字段取点位名。已生成环的名字和存活期由其自身 prefab 决定。",
+          "evidence_refs": [
+            "RIF-G02",
+            "RIF-G03",
+            "RIF-G04",
+            "RIF-G05",
+            "RIF-G06",
+            "RIF-T02",
+            "RIF-T05"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-002-C05",
+          "kind": "NSF",
+          "statement": "Bearger 在主模拟构造段添加 groundpounder 并调用 UseRingMode。原版 SGbearger 的震地动画第 20 帧回调调用 GroundPound。环模式仍向未来任务传点位采样。",
+          "evidence_refs": [
+            "RIF-G04",
+            "RIF-G07",
+            "RIF-G08",
+            "RIF-G09",
+            "RIF-G10"
+          ]
+        }
+      ],
+      "api_contracts": [
+        {
+          "symbol": "GroundPounder:GroundPound",
+          "source_file": "scripts/components/groundpounder.lua",
+          "visibility": "Lua component method",
+          "parameters": [
+            "pt",
+            "ents_hit"
+          ],
+          "returns": "无显式返回值",
+          "preconditions": "主模拟的组件 owner 有效。提供可生成且有 Transform 的环 prefab；符合点位门槛时，点位 prefab 同样须有效。pt 省略时从 owner 取位置。",
+          "side_effects": "同步生成环，计算采样点，并为各环安排伤害、破坏、推动和点位 FX 的回调。存在 groundpoundFn 时在调度完成后调用。",
+          "lifecycle": "任务挂在 self.inst 上。移除 owner 会取消待执行任务，已经生成的环和点位各自退场。回调直接捕获组件引用。",
+          "evidence_refs": [
+            "RIF-G02",
+            "RIF-G03",
+            "RIF-G04",
+            "RIF-T02",
+            "RIF-T03",
+            "RIF-T04",
+            "RIF-G07",
+            "RIF-G08",
+            "RIF-G09"
+          ],
+          "unknowns": [
+            "各采样点的运行时地图判定、延迟期间同一组件的外部改写需按场景观察。"
+          ]
+        }
+      ],
+      "mechanism_steps": [
+        {
+          "step": 1,
+          "description": "进入 GroundPound，同步读取环名、生成并摆放环。",
+          "evidence_refs": [
+            "RIF-G02"
+          ]
+        },
+        {
+          "step": 2,
+          "description": "逐环把组件引用、点集和已计算的各项开关传给未来 tick 的任务。",
+          "evidence_refs": [
+            "RIF-G03",
+            "RIF-G04",
+            "RIF-T02",
+            "RIF-T05"
+          ]
+        },
+        {
+          "step": 3,
+          "description": "任务执行时按点判断陆地与码头，再读取当时的 groundpoundfx 并生成点位表现。",
+          "evidence_refs": [
+            "RIF-G05",
+            "RIF-G06"
+          ]
+        }
+      ],
+      "unknowns": [
+        "实际岸线、码头与纯水采样点分布及其表现待游戏验证。",
+        "组件单独移除与现有任务的协同、同步 SpawnPrefab 或 groundpoundFn 中的其他字段写入需调用方另审。"
+      ]
+    },
+    {
+      "id": "EXP-RENDER-INDIRECT-FX-003",
+      "title": "默认地震环 groundpoundring_fx 的代理、快速进帧与本地层设置",
+      "aliases": [
+        "groundpoundring_fx",
+        "groundpound_fx",
+        "groundpoundringfx.lua",
+        "bearger_ring_fx",
+        "PlayRingAnim",
+        "LAYER_BACKGROUND"
+      ],
+      "engineering_question": "默认环怎样从代理取得姿态并启动本地动画？哪条分支会调整缩放和初始帧？",
+      "knowledge_status": "research",
+      "retrieval_status": "restricted",
+      "coding_status": "hold",
+      "scope": {
+        "source_epoch": "762172",
+        "game_version": "762172",
+        "steam_buildid": "26474873",
+        "observed_date": "2026-11-14",
+        "evidence": "current_local_archive_static_lua",
+        "runtime_verified": false,
+        "environment": "原版 groundpoundring_fx 专用 prefab、GroundPound 消费点与默认点位条目。",
+        "historical_dependencies": [
+          "原版 GroundPounder 保存环、点位各自的 prefab 名；默认点位注册由 MakeFx 处理。"
+        ],
+        "exclusions": [
+          "图形后端排序规则、远端 net_bool 到达时间和实际首帧超出证据范围。"
+        ]
+      },
+      "claims": [
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-003-C01",
+          "kind": "NSF",
+          "statement": "默认环由 scripts/prefabs/groundpoundringfx.lua 单独返回 Prefab。默认点位 groundpound_fx 则来自 scripts/fx.lua 的数据项，由 MakeFx 注册，使用 bearger_ground_fx 的 idle。",
+          "evidence_refs": [
+            "RIF-G01",
+            "RIF-R01",
+            "RIF-R02",
+            "RIF-R03",
+            "RIF-F06"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-003-C02",
+          "kind": "NSF",
+          "statement": "默认环代理挂 Transform、Network 和 _fastforward net_bool。非专服实例排零延时本地动画，主模拟给代理挂 FastForward，标记不保存并排三秒模拟清理。",
+          "evidence_refs": [
+            "RIF-R02",
+            "RIF-T02",
+            "RIF-T05"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-003-C03",
+          "kind": "NSF",
+          "statement": "本地 PlayRingAnim 创建不联网、不休眠且不保存的实体，按代理 GUID 取姿态，以 bearger_ring_fx 播 idle，提交 OnGround、LAYER_BACKGROUND、SortOrder 3、FinalOffset 3，监听 animover 移除。启动时读取一次 _fastforward，真时提交帧 5。",
+          "evidence_refs": [
+            "RIF-R01",
+            "RIF-R02"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-INDIRECT-FX-003-C04",
+          "kind": "NSF",
+          "statement": "GroundPound 的自动缩放分支需为环模式且环名精确等于 groundpoundring_fx。hitrings=min(numRings,max(damageRings,destructionRings))；hitradius=initialRadius+radiusStepDistance*max(0,hitrings-1)+ringWidth；Transform 三轴都写 sqrt(hitradius/12)。hitrings <= 2 且实例提供 FastForward 时调用，将 _fastforward 设为 true。",
+          "evidence_refs": [
+            "RIF-G02",
+            "RIF-R02"
+          ]
+        }
+      ],
+      "api_contracts": [
+        {
+          "symbol": "PlayRingAnim",
+          "source_file": "scripts/prefabs/groundpoundringfx.lua",
+          "visibility": "local Lua function",
+          "parameters": [
+            "proxy"
+          ],
+          "returns": "无显式返回值",
+          "preconditions": "由默认环代理的非专服启动任务调用，proxy 提供 GUID 与 _fastforward。",
+          "side_effects": "创建本地 AnimState，从代理取姿态，设置动画、地面朝向、背景层及排序参数。按一次 net_bool 读取决定是否跳至第 5 帧。",
+          "lifecycle": "本地动画 animover 时移除；代理在主模拟有独立三秒任务。",
+          "evidence_refs": [
+            "RIF-R01",
+            "RIF-R02"
+          ],
+          "unknowns": [
+            "接收端在首次调用前是否已有 _fastforward 的更新值待运行验证。"
+          ]
+        }
+      ],
+      "mechanism_steps": [
+        {
+          "step": 1,
+          "description": "组件同步生成默认环。在指定的环模式分支设置缩放，可选调用 FastForward。",
+          "evidence_refs": [
+            "RIF-G02",
+            "RIF-R02"
+          ]
+        },
+        {
+          "step": 2,
+          "description": "非专服端从代理启动本地环动画，读取 _fastforward，写入朝向与层设置。",
+          "evidence_refs": [
+            "RIF-R01",
+            "RIF-R02"
+          ]
+        },
+        {
+          "step": 3,
+          "description": "本地动画结束与主模拟代理超时分别处理实体移除。",
+          "evidence_refs": [
+            "RIF-R01",
+            "RIF-R02"
+          ]
+        }
+      ],
+      "unknowns": [
+        "各排序 setter 只证明 Lua 入参。海岸遮挡和前后叠层仍需在图形端对照。",
+        "远端复制更新与本地动画启动的顺序、真实缩放和首帧待验证。",
+        "本地启动时只读取一次 _fastforward。此 prefab 的 Lua 没有为该字段登记 dirty 回调；复制抵达时机、姿态转换结果和首帧仍需图形端取证。"
+      ]
+    }
+  ],
+  "source_references": [
+    {
+      "id": "RIF-F01",
+      "source_file": "scripts/prefabs/fx.lua",
+      "file_sha256": "ea80462d327394e59e4c825656406857cc68abeaccae95afa8da52be034beb1d",
+      "line_start": 5,
+      "line_end": 16,
+      "range_sha256": "51cbd813a6dbc2c2877769f0abde67ded0d22e11b0d5edb11978b02f7641f9b6",
+      "symbols": [
+        "MakeFx",
+        "Asset"
+      ]
+    },
+    {
+      "id": "RIF-F02",
+      "source_file": "scripts/prefabs/fx.lua",
+      "file_sha256": "ea80462d327394e59e4c825656406857cc68abeaccae95afa8da52be034beb1d",
+      "line_start": 18,
+      "line_end": 41,
+      "range_sha256": "1d58e482be5b21652df3cb486fd60bd93cc95b6130e0ad543aea57740e353d68",
+      "symbols": [
+        "startfx",
+        "SetFromProxy"
+      ]
+    },
+    {
+      "id": "RIF-F03",
+      "source_file": "scripts/prefabs/fx.lua",
+      "file_sha256": "ea80462d327394e59e4c825656406857cc68abeaccae95afa8da52be034beb1d",
+      "line_start": 43,
+      "line_end": 77,
+      "range_sha256": "2abace511ba80d97ee4f03e358f135960fe7d311d0ca467d8b2775b9066da9e5",
+      "symbols": [
+        "startfx",
+        "PlayAnimation"
+      ]
+    },
+    {
+      "id": "RIF-F04",
+      "source_file": "scripts/prefabs/fx.lua",
+      "file_sha256": "ea80462d327394e59e4c825656406857cc68abeaccae95afa8da52be034beb1d",
+      "line_start": 94,
+      "line_end": 118,
+      "range_sha256": "21463bb0944672b10fb855b5c2d2f50cc06e232d07a9d8c47830e1c6aa50ec7e",
+      "symbols": [
+        "SetBloomEffectHandle",
+        "animover",
+        "animqueueover",
+        "fx_spawned"
+      ]
+    },
+    {
+      "id": "RIF-F05",
+      "source_file": "scripts/prefabs/fx.lua",
+      "file_sha256": "ea80462d327394e59e4c825656406857cc68abeaccae95afa8da52be034beb1d",
+      "line_start": 121,
+      "line_end": 136,
+      "range_sha256": "46d4f1f8a29032931c4a51a281374f2533d8bb900b8bc46b943f4c8b6f610079",
+      "symbols": [
+        "MakeFx",
+        "AddNetwork",
+        "IsDedicated"
+      ]
+    },
+    {
+      "id": "RIF-F06",
+      "source_file": "scripts/prefabs/fx.lua",
+      "file_sha256": "ea80462d327394e59e4c825656406857cc68abeaccae95afa8da52be034beb1d",
+      "line_start": 148,
+      "line_end": 172,
+      "range_sha256": "bb8cee49a2543afd82eb22f09d341b42f4a6c7f69f1d52fadef55515c0d25225",
+      "symbols": [
+        "SetPristine",
+        "MakeFx"
+      ]
+    },
+    {
+      "id": "RIF-F07",
+      "source_file": "scripts/fx.lua",
+      "file_sha256": "6830622d896585f6b0746f3f8c436257a8f843028fee4671347bb4416f2c39db",
+      "line_start": 879,
+      "line_end": 886,
+      "range_sha256": "ee12f3b5af9a6ba8c2908b4eb7996f32a041512627df4145a8bf53553a83f2d5",
+      "symbols": [
+        "lavaarena_portal_player_fx"
+      ]
+    },
+    {
+      "id": "RIF-F08",
+      "source_file": "scripts/fx.lua",
+      "file_sha256": "6830622d896585f6b0746f3f8c436257a8f843028fee4671347bb4416f2c39db",
+      "line_start": 898,
+      "line_end": 906,
+      "range_sha256": "9afdbed9b372325fcedee6d036028a1ff98098cb295b8bb2c08f04aafdc83bde",
+      "symbols": [
+        "ember_short_fx"
+      ]
+    },
+    {
+      "id": "RIF-T01",
+      "source_file": "scripts/entityscript.lua",
+      "file_sha256": "9dce0787ffeacefc3c7017ae041ba8408b25ca9344aea25d979945feef6b4cac",
+      "line_start": 1525,
+      "line_end": 1535,
+      "range_sha256": "8ebb5b89921dd2f97bba7cb7f731310660f1d8dad6e8b8cb62008d28dc2a3449",
+      "symbols": [
+        "EntityScript:DoStaticTaskInTime"
+      ]
+    },
+    {
+      "id": "RIF-T02",
+      "source_file": "scripts/entityscript.lua",
+      "file_sha256": "9dce0787ffeacefc3c7017ae041ba8408b25ca9344aea25d979945feef6b4cac",
+      "line_start": 1547,
+      "line_end": 1555,
+      "range_sha256": "c409a574a3a3aea78daf6a3d5f8a1f03e53e4a2a6d5d22edfcf679bacf0a164e",
+      "symbols": [
+        "EntityScript:DoTaskInTime"
+      ]
+    },
+    {
+      "id": "RIF-T03",
+      "source_file": "scripts/entityscript.lua",
+      "file_sha256": "9dce0787ffeacefc3c7017ae041ba8408b25ca9344aea25d979945feef6b4cac",
+      "line_start": 1494,
+      "line_end": 1501,
+      "range_sha256": "a325a0b1f5b6632db2cae483f0881a99952a30a265bcf7e37a76b32b90283c06",
+      "symbols": [
+        "EntityScript:CancelAllPendingTasks"
+      ]
+    },
+    {
+      "id": "RIF-T04",
+      "source_file": "scripts/entityscript.lua",
+      "file_sha256": "9dce0787ffeacefc3c7017ae041ba8408b25ca9344aea25d979945feef6b4cac",
+      "line_start": 1730,
+      "line_end": 1746,
+      "range_sha256": "cb70ed0aa5df1aac28c49d0a55ea25a58c79e48a3c28602e9ec001539fa200b9",
+      "symbols": [
+        "EntityScript:Remove"
+      ]
+    },
+    {
+      "id": "RIF-T05",
+      "source_file": "scripts/scheduler.lua",
+      "file_sha256": "46d2925bb7738dac17b80178d1f465ef7c8bccb6f44021eeac30253c79c1c0de",
+      "line_start": 276,
+      "line_end": 301,
+      "range_sha256": "668d7ce5cd699d740a0022774d27c7e2d984826a4f266a5e489f0788b23207be",
+      "symbols": [
+        "Scheduler:ExecuteInTime",
+        "Scheduler:GetListForTimeFromNow",
+        "Scheduler:ExecutePeriodic"
+      ]
+    },
+    {
+      "id": "RIF-G01",
+      "source_file": "scripts/components/groundpounder.lua",
+      "file_sha256": "a11606da120ef418a260d321af49f373d96f2c979ab4b3bcf59bd5ed565bb33f",
+      "line_start": 13,
+      "line_end": 25,
+      "range_sha256": "4bec6a1979f8a0ac0f7b6c26de6c34a13597671ea822fb85d75d13cf52856e7c",
+      "symbols": [
+        "groundpoundfx",
+        "groundpoundringfx",
+        "usePointMode"
+      ]
+    },
+    {
+      "id": "RIF-G02",
+      "source_file": "scripts/components/groundpounder.lua",
+      "file_sha256": "a11606da120ef418a260d321af49f373d96f2c979ab4b3bcf59bd5ed565bb33f",
+      "line_start": 307,
+      "line_end": 322,
+      "range_sha256": "4305e4ae07e862c365b20155751d260713e99ed6c1bb70e0505de56268c62d38",
+      "symbols": [
+        "GroundPounder:GroundPound"
+      ]
+    },
+    {
+      "id": "RIF-G03",
+      "source_file": "scripts/components/groundpounder.lua",
+      "file_sha256": "a11606da120ef418a260d321af49f373d96f2c979ab4b3bcf59bd5ed565bb33f",
+      "line_start": 298,
+      "line_end": 305,
+      "range_sha256": "d4ad339f28066fc7aa3bb156efdb1732d203dc74ed5d5f68aa242e391cd9bf41",
+      "symbols": [
+        "OnDestroyPoints",
+        "OnDestroyRing"
+      ]
+    },
+    {
+      "id": "RIF-G04",
+      "source_file": "scripts/components/groundpounder.lua",
+      "file_sha256": "a11606da120ef418a260d321af49f373d96f2c979ab4b3bcf59bd5ed565bb33f",
+      "line_start": 324,
+      "line_end": 363,
+      "range_sha256": "1815d5fca9f080f391f29a622f8c3e7e4c1a868eb4bcbd13b7096a5a46b8028f",
+      "symbols": [
+        "GroundPounder:GroundPound",
+        "fxRings",
+        "groundpoundFn"
+      ]
+    },
+    {
+      "id": "RIF-G05",
+      "source_file": "scripts/components/groundpounder.lua",
+      "file_sha256": "a11606da120ef418a260d321af49f373d96f2c979ab4b3bcf59bd5ed565bb33f",
+      "line_start": 161,
+      "line_end": 168,
+      "range_sha256": "ce8c6f70dfaa4756eb08614fba8a24a52c358fa83ba3d577bd908b472dc6c25c",
+      "symbols": [
+        "GroundPounder:DestroyPoints",
+        "IsLandTileAtPoint",
+        "IsDockAtPoint"
+      ]
+    },
+    {
+      "id": "RIF-G06",
+      "source_file": "scripts/components/groundpounder.lua",
+      "file_sha256": "a11606da120ef418a260d321af49f373d96f2c979ab4b3bcf59bd5ed565bb33f",
+      "line_start": 284,
+      "line_end": 296,
+      "range_sha256": "51c83313fee2fb8b774478c22ccbb577e933e390fb6d7cfc3c07cbce5ca342ca",
+      "symbols": [
+        "GroundPounder:DestroyRing",
+        "IsLandTileAtPoint",
+        "IsDockAtPoint"
+      ]
+    },
+    {
+      "id": "RIF-R01",
+      "source_file": "scripts/prefabs/groundpoundringfx.lua",
+      "file_sha256": "2de19b1f2755142ddfdfc264fca56bffba50d50b7ab08cf6e99f544bd373cc59",
+      "line_start": 1,
+      "line_end": 33,
+      "range_sha256": "646df26bbe993a7ff4d57f3e952d2a346f42b12e0d31f17367235a8565052509",
+      "symbols": [
+        "PlayRingAnim",
+        "SetFromProxy"
+      ]
+    },
+    {
+      "id": "RIF-R02",
+      "source_file": "scripts/prefabs/groundpoundringfx.lua",
+      "file_sha256": "2de19b1f2755142ddfdfc264fca56bffba50d50b7ab08cf6e99f544bd373cc59",
+      "line_start": 35,
+      "line_end": 69,
+      "range_sha256": "c8970962999167d2fa963244bafd34c7f317919e5efdfd69bae87e8bfed7a6a7",
+      "symbols": [
+        "FastForward",
+        "groundpoundring_fx"
+      ]
+    },
+    {
+      "id": "RIF-R03",
+      "source_file": "scripts/fx.lua",
+      "file_sha256": "6830622d896585f6b0746f3f8c436257a8f843028fee4671347bb4416f2c39db",
+      "line_start": 865,
+      "line_end": 871,
+      "range_sha256": "5ade0ee75012809bfc298fbc2a9789044438b0256e5463ed0b93a7cc0588826d",
+      "symbols": [
+        "groundpound_fx"
+      ]
+    },
+    {
+      "id": "RIF-F09",
+      "source_file": "scripts/prefabs/lavaarena_floorgrate.lua",
+      "file_sha256": "765a25de5b5b603aaa885907d7c44deafddd953f4d5db6593f80ce0549c77e48",
+      "line_start": 40,
+      "line_end": 42,
+      "range_sha256": "c96317575cf129b53b070e932b1b3ce3b0524043c71a34196901d184fedc772e",
+      "symbols": [
+        "SpawnEmber",
+        "ember_short_fx"
+      ]
+    },
+    {
+      "id": "RIF-F10",
+      "source_file": "scripts/prefabs/lavaarena_floorgrate.lua",
+      "file_sha256": "765a25de5b5b603aaa885907d7c44deafddd953f4d5db6593f80ce0549c77e48",
+      "line_start": 80,
+      "line_end": 94,
+      "range_sha256": "07ad8c7edc1afea0b16d3247db56f656bbc4d26fb7e6cdedac734e45754f3505",
+      "symbols": [
+        "SpawnEmber",
+        "DoPeriodicTask"
+      ]
+    },
+    {
+      "id": "RIF-F11",
+      "source_file": "scripts/prefabs/lavaarena_portal.lua",
+      "file_sha256": "ffe954b3ac771c69934b2db4441e5748f0b2da62217d449c40cd74cd6de0dfad",
+      "line_start": 6,
+      "line_end": 11,
+      "range_sha256": "7067bae2b4f58da70eb2d9907dda9aa42834bb9a6276446c74f27b60e45c9a20",
+      "symbols": [
+        "lavaarena_portal_player_fx"
+      ]
+    },
+    {
+      "id": "RIF-G07",
+      "source_file": "scripts/prefabs/bearger.lua",
+      "file_sha256": "75e65d7c8379b6125d5af06bb5b8ee64d25e4c58119ed4efe22eeba5303d7572",
+      "line_start": 450,
+      "line_end": 462,
+      "range_sha256": "a6c03bac978ddbcf1f3b9c9d4800ac712f2dcb6497b10b5f696cb206792b14d6",
+      "symbols": [
+        "TheWorld.ismastersim"
+      ]
+    },
+    {
+      "id": "RIF-G08",
+      "source_file": "scripts/prefabs/bearger.lua",
+      "file_sha256": "75e65d7c8379b6125d5af06bb5b8ee64d25e4c58119ed4efe22eeba5303d7572",
+      "line_start": 498,
+      "line_end": 514,
+      "range_sha256": "6df0237a4fc546c764af663cd3c863ab0db46431cb9ac7483db7301beb2d325d",
+      "symbols": [
+        "GroundPounder:UseRingMode"
+      ]
+    },
+    {
+      "id": "RIF-G09",
+      "source_file": "scripts/stategraphs/SGbearger.lua",
+      "file_sha256": "b9cc95c1444ab9c67460259f6db60f1c512cba5f5ac11aa4627c2fc6ef497b67",
+      "line_start": 1152,
+      "line_end": 1171,
+      "range_sha256": "86a1206473c7a00b22c8d55ff2b2225d3120d3fd61b9c25fd203fe08552fe5b6",
+      "symbols": [
+        "GroundPounder:GroundPound"
+      ]
+    },
+    {
+      "id": "RIF-G10",
+      "source_file": "scripts/components/groundpounder.lua",
+      "file_sha256": "a11606da120ef418a260d321af49f373d96f2c979ab4b3bcf59bd5ed565bb33f",
+      "line_start": 25,
+      "line_end": 58,
+      "range_sha256": "13bae26d59479c773540f30d35e6db7435ddba94ce6bbe8c9c0c0b5d115e88d2",
+      "symbols": [
+        "GroundPounder:UseRingMode",
+        "GroundPounder:GetPoints"
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "query": "MakeFx SetFromProxy SetBloomEffectHandle animqueueover",
+      "expected_entry_ids": [
+        "EXP-RENDER-INDIRECT-FX-001"
+      ],
+      "purpose": "定位通用动画 FX 的端别、显式泛光和回收。"
+    },
+    {
+      "query": "GroundPounder groundpoundringfx groundpoundfx 立刻还原 点位",
+      "expected_entry_ids": [
+        "EXP-RENDER-INDIRECT-FX-002"
+      ],
+      "purpose": "查询同步选择环名与延迟读点位名的边界。"
+    },
+    {
+      "query": "groundpoundring_fx PlayRingAnim FastForward LAYER_BACKGROUND",
+      "expected_entry_ids": [
+        "EXP-RENDER-INDIRECT-FX-003"
+      ],
+      "purpose": "查询默认环专属的动画、排序入参、进帧和回收。"
+    }
+  ],
+  "limitations": [
+    "原版 Lua 定位绑定 762172 的 scripts.zip。2026-11-24 独立审阅另核对 763928，保留原始证据版本。三条均为 research / restricted / hold。",
+    "云霄国度 1.0.50 的表项、陨石和河马鹿案例是相邻专题的旁证，见原版FX工厂.md、动态补查.md。Mod 文件未进入本候选的原版证据引用。",
+    "静态 Lua 可以确定配置读取点、传参、任务与事件入口。联机复制到达顺序、画面、原生渲染 pass 和 GPU 输出待实际运行验证。"
+  ]
+}

@@ -85,3 +85,13 @@ Buff 的 `persists=false` 不等于一定不存档：当前 `debuffable:OnSave` 
 跨多个子系统设计职责、状态归属和恢复路径时，先看[复杂 Mod 架构指南](complex-mod-architecture.md)；局部修复按本专题处理，无需全局重构。
 
 组件任务取消与实际消费者见[资源归属](component-task-ownership.md)；旧 GUID 接线、嵌套保存和恢复副作用见[保存与恢复架构](save-recovery-architecture.md)。
+
+## 石头火坑的火焰偏移与读档
+
+**火焰偏到一边，烧光后添木头或重新进档又回到正中。** 先确认石圈主体是 `firepit`。石头火坑归零时灭掉这轮火，仍可添燃料并在燃料档转正时点燃。地上的 `campfire` 归零后停止接收燃料，退出存档并消退。需要保留的选边结果属于每座可续燃的火坑或其权威组件。若选边是独立设置，保存可序列化的选项或相对坐标，给旧档缺项采用默认值。若偏移完全由皮肤决定，应沿已保存的皮肤身份恢复其派生配置。
+
+**新火焰读配置，已有火焰重新跟随。** `burnable:SetFXOffset(x, y, z)` 替换这次的偏移值，`SpawnFX` 会把它加到每条 `AddBurnFX` 登记上。普通石头火坑登记 `campfirefire` 跟随 `firefx`，基准是 `(0, 25, 0)`。换方向时写入新偏移，调用 `FixFX()` 让当前匹配 prefab 且带 `Follower` 的火焰重新 `FollowSymbol`。没有火时保留这份配置即可，下次点燃时会使用它。对没有 Follower 的子体，应另查实际位置更新路径。
+
+**恢复时同时覆盖这两条路。** 子火焰由 `SpawnFX` 生成并标记 `persists=false`，应恢复火坑自己的数据。原版火坑的 `OnSave`、`OnLoad` 保存和恢复待出木炭，`fueled:OnLoad` 又可在 prefab `OnLoad` 之前改变燃料档与火焰。保留原回调及其参数、返回值，在读回选项后同时设置配置并刷新当时已有的火焰。需要在组件加载时就带偏移，可在 `OnPreLoad` 恢复配置，同时检查构造阶段已经生成的火。客机左右、跟随画面和光照仍以实际图形视角核验，子体的 `Transform` 坐标无法直接给出屏幕上的火焰位置。
+
+原版石头火坑换皮也写 `SetFXOffset` 并重启火焰，清皮会清掉该字段。若同时支持独立选边和换皮，需在应用入口明确如何组合两份偏移，换皮、清皮后按同一规则重算。765609 更新的是地上营火的换皮与清皮，改由 `fxdata[1]` 的登记偏移和 `FixFX` 生效。765779 的 Lua 与 765609 一致。以上为普通地表的 765779 源码路径。见 `scripts/prefabs/campfire.lua:46–65`、`scripts/prefabs/firepit.lua:52–69,108–122,196–222`、`scripts/components/burnable.lua:170–173,496–558`、`scripts/prefabskin.lua:2365–2447`。保存顺序见本页[保存签名与加载顺序](#保存签名与加载顺序)，历史 Follower 合同可查 `EXP-PRES-007`。

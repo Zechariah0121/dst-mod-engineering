@@ -25,6 +25,7 @@ def public_review(argv):
     read = commands.add_parser('read', help='Review a record by ID, preserving Scope, HOLD and evidence limits')
     read.add_argument('id')
     read.add_argument('--pointer', default='', help='Optional record-relative JSON Pointer from a previous response')
+    read.add_argument('--cursor', default='', help='Continuation cursor from a previous response')
     read.add_argument('--max-bytes', type=int, default=12000)
     args = parser.parse_args(argv)
     if sys.version_info < (3, 10):
@@ -36,7 +37,8 @@ def public_review(argv):
         tool, values = 'search_catalog', {'query': args.query, 'limit': args.limit}
     else:
         tool, values = 'read_public_entry', {'id': args.id, 'purpose': 'review',
-                                           'pointer': args.pointer, 'max_bytes': args.max_bytes}
+                                           'pointer': args.pointer, 'cursor': args.cursor,
+                                           'max_bytes': args.max_bytes}
     try:
         server = PublicReader(ROOT)
         try:
@@ -59,19 +61,21 @@ def unified_review(argv):
     parser.add_argument('--pointer', default='')
     parser.add_argument('--cursor', default='')
     parser.add_argument('--max-bytes', type=int, default=24000)
+    parser.add_argument('--view', choices=['reviewer', 'decision', 'evidence'], help='Explicit get_entry view for ID review')
     parser.add_argument('--source-file')
     parser.add_argument('--source-epoch')
     parser.add_argument('--limit', type=int, default=5)
     args = parser.parse_args(argv)
+    if sys.version_info < (3, 10):
+        parser.error('Python 3.10+ is required')
     if bool(args.id) == bool(args.api):parser.error('Supply exactly one ID or --api SYMBOL')
-    if args.api and (args.pointer or args.cursor):parser.error('--pointer/--cursor apply to ID review')
+    if args.api and (args.pointer or args.cursor or args.view):parser.error('--pointer/--cursor/--view apply to ID review')
     if args.id and args.source_file:parser.error('--source-file applies to --api')
     if not 1000 <= args.max_bytes <= 64000:parser.error('--max-bytes must be 1000..64000')
     if not 1 <= args.limit <= 30:parser.error('--limit must be 1..30')
     sys.path.insert(0, str(ROOT / 'dst-kb-service'))
     from dst_kb.config import KBError
     from dst_kb.public_reader import PublicReader
-    server = PublicReader(ROOT)
     values = {'projection': 'reviewer', 'max_bytes': args.max_bytes}
     if args.source_epoch:values['source_epoch'] = args.source_epoch
     if args.api:
@@ -81,14 +85,18 @@ def unified_review(argv):
     else:
         tool = 'get_entry'
         values.update(id=args.id, purpose='review', pointer=args.pointer, cursor=args.cursor)
+        if args.view is not None:
+            values['view'] = args.view
     try:
-        print(json.dumps(server.call(tool, values), ensure_ascii=False))
-        return 0
+        server = PublicReader(ROOT)
+        try:
+            print(json.dumps(server.call(tool, values), ensure_ascii=False))
+            return 0
+        finally:
+            server.close()
     except (KBError, OSError, ValueError, KeyError, TypeError) as exc:
         print(json.dumps({'error': {'code': getattr(exc, 'code', 'CONFIG_ERROR'), 'message': str(exc)}}, ensure_ascii=False), file=sys.stderr)
         return 2
-    finally:
-        server.close()
 
 
 def main(argv=None):
@@ -148,7 +156,7 @@ def main(argv=None):
             try:
                 server = PublicReader(ROOT)
                 if args.command == 'status':
-                    print(json.dumps(server.boundary() | {'records': len(server.rows),
+                    print(json.dumps(server.boundary() | server.package_identity | {'records': len(server.rows),
                         'guides': len(server.guides), 'tools': [t['name'] for t in server.tools]}, ensure_ascii=False))
                 elif args.command == 'call':
                     print(json.dumps(server.call(args.tool, values), ensure_ascii=False))

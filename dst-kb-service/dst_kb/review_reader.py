@@ -90,19 +90,33 @@ def units(record, family, pointer):
     return result
 
 
-def read(record, family, context, pointer='', cursor='', maximum=24000):
+def validate_evidence_selection(pointer, cursor):
+    if pointer or cursor:
+        raise KBError('INVALID_ARGUMENT',
+                      'Evidence manifests do not take a record pointer or cursor; use resolve_evidence for a reference.')
+
+
+def read(record, family, context, pointer='', cursor='', maximum=24000, *, view=None):
     if type(maximum) is not int or not 1000 <= maximum <= 64000:
         raise KBError('INVALID_ARGUMENT', 'max_bytes must be 1000..64000')
     if not isinstance(pointer, str) or len(pointer) > 2000 or (pointer and not pointer.startswith('/')):
         raise KBError('INVALID_ARGUMENT', 'Expected a bounded record-relative JSON Pointer')
     canonical = owner_pointer(record, family, pointer)
-    base = copy.deepcopy(context) | {
+    view_fields = {'view': view} if view is not None else {}
+    base = copy.deepcopy(context) | view_fields | {
         'id': record['id'], 'family': family, 'purpose': 'review', 'projection': 'reviewer',
         'pointer': canonical, 'requested_pointer': pointer, 'objects': [],
         'coding_admission_granted': False, 'runtime_validation_performed': False,
         'whole_value_delivered': False, 'complete': False, 'continuation': None,
     }
     binding = digest({'record': record, 'context': context, 'pointer': pointer})
+
+    def continuation(index, budget):
+        return {'tool': 'get_entry', 'arguments': epoch_arguments({
+            'id': record['id'], 'purpose': 'review', 'projection': 'reviewer',
+            'pointer': pointer, 'cursor': token(binding, index), 'max_bytes': budget,
+            **view_fields})}
+
     whole = base | {'objects': [{'pointer': canonical, 'value': at(record, canonical)}],
                     'whole_value_delivered': True, 'complete': True}
     if not cursor and size(whole) <= maximum:
@@ -110,11 +124,8 @@ def read(record, family, context, pointer='', cursor='', maximum=24000):
     pointers = units(record, family, canonical)
     index = offset(cursor, binding, len(pointers))
     if size(base) > maximum:
-        retry = None if maximum == 64000 or size(base) > 64000 else {
-            'tool': 'get_entry', 'arguments': epoch_arguments({
-                'id': record['id'], 'purpose': 'review', 'projection': 'reviewer',
-                'pointer': pointer, 'cursor': token(binding, index), 'max_bytes': 64000})}
-        withheld = {'id': record['id'], 'purpose': 'review', 'objects': [], 'complete': False,
+        retry = None if maximum == 64000 or size(base) > 64000 else continuation(index, 64000)
+        withheld = view_fields | {'id': record['id'], 'purpose': 'review', 'objects': [], 'complete': False,
                 'whole_value_delivered': False, 'withheld_reason': 'REQUIRED_CONTEXT_EXCEEDS_BUDGET',
                 'minimum_context_bytes': size(base), 'coding_admission_granted': False,
                 'continuation': retry,
@@ -126,10 +137,7 @@ def read(record, family, context, pointer='', cursor='', maximum=24000):
     result = base
     while index < len(pointers):
         selected = pointers[index]
-        followup = None if index + 1 == len(pointers) else {
-            'tool': 'get_entry', 'arguments': epoch_arguments({
-                'id': record['id'], 'purpose': 'review', 'projection': 'reviewer',
-                'pointer': pointer, 'cursor': token(binding, index + 1), 'max_bytes': maximum})}
+        followup = None if index + 1 == len(pointers) else continuation(index + 1, maximum)
         proposed = result | {
             'objects': result['objects'] + [{'pointer': selected, 'value': at(record, selected)}],
             'continuation': followup, 'complete': followup is None,
@@ -137,9 +145,7 @@ def read(record, family, context, pointer='', cursor='', maximum=24000):
         if size(proposed) > maximum:
             if result['objects']:
                 break
-            retry = None if maximum == 64000 else {'tool': 'get_entry', 'arguments': epoch_arguments({
-                'id': record['id'], 'purpose': 'review', 'projection': 'reviewer',
-                'pointer': pointer, 'cursor': token(binding, index), 'max_bytes': 64000})}
+            retry = None if maximum == 64000 else continuation(index, 64000)
             withheld = base | {'withheld_reason': 'WHOLE_OBJECT_AND_REQUIRED_CONTEXT_EXCEED_BUDGET',
                               'withheld_pointer': selected, 'continuation': retry,
                               'required_payload_bytes': size(proposed)}
@@ -147,7 +153,7 @@ def read(record, family, context, pointer='', cursor='', maximum=24000):
                 withheld['guidance'] = 'This complete object exceeds the service byte ceiling. Read the registered file with its complete Scope and evidence.'
             if size(withheld) <= maximum:
                 return withheld
-            compact = {
+            compact = view_fields | {
                 'id': record['id'], 'purpose': 'review', 'objects': [], 'complete': False,
                 'whole_value_delivered': False,
                 'withheld_reason': 'REQUIRED_CONTEXT_EXCEEDS_BUDGET',

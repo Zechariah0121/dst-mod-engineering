@@ -62,6 +62,8 @@ Brain 的行为节点选择目标
 
 ## StateGraph 修改要点
 
+人物的冲刺、受击硬直、变身和自定义动作涉及移动预测时，按[人物延迟补偿](player-prediction-stategraphs.md)检查 `pausepredict`、`nopredict`、`autopredict`、`overridelocomote` 及两端状态图。常驻扫描、短命特效或技能派生状态另见[人物技能更新频率](player-skill-update-budget.md)。
+
 - `inst:SetStateGraph("SGwilson")` 使用加载文件名；`AddStategraphState("wilson", state)` 使用返回的 `StateGraph("wilson", ...)` 的内部 name。客机常是 `wilson_client`。逐一查看实际返回值，不遍历角色名猜 SG 名。
 - SG 定义表会被共用；通过 `inst` 的 prefab/tag/组件限定新增分支，未命中分支返回原 handler 结果。加独立动作使用 `AddStategraphActionHandler`；改现有动作先检查并包装已有 `.deststate`，避免覆盖其他武器分支。
 - `TimeEvent(time, fn)` 的时间单位是秒，通常 `TimeEvent(6 * FRAMES, fn)`；`FrameEvent(6, fn)` 才直接接帧数。`SetTimeout` 也是时间，不是自动触发所有 timeline 的终点。

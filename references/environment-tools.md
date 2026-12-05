@@ -21,7 +21,7 @@
 
 ## 查阅当前源码
 
-使用解压副本前，核对它与当前安装包的相关条目是否一致。游戏更新或哈希改变后，重新比较相关文件与行号。专题中的版本范围见 [能力与版本限制](../docs/public-limits.md)。
+以任务目标为准核对游戏版本与 ZIP。排查旧服时使用该服实际版本的归档。使用解压副本前，核对它与目标归档的相关条目是否一致。游戏更新或哈希改变后，重新比较相关文件与行号。以下 `info`、`grep`、`show` 只读归档，无需准备来源缓存。专题中的版本范围见 [能力与版本限制](../docs/public-limits.md)。
 
 源码先用 `rg --files`/`rg -n` 定位。没找到按 prefab 命名的文件时，查合并返回多个 Prefab 的文件、工厂函数、调用链；如帽子集中在 `prefabs/hats.lua`。Lua 中没定义的引擎方法可能来自 C++，不能凭一次搜索判不存在。
 
@@ -51,3 +51,11 @@
 - 唯一测试目录会改变 `modname`。依赖 Workshop ID、硬编码文件夹名、跨 Mod 名称探测的场景必须单独验证配置映射与真实安装环境。
 
 存档路径参数依据 Klei 开发者 [Dedicated Server Command Line Options Guide](https://kleiforums.com/forums/topic/64743-dedicated-server-command-line-options-guide/)。测试范围见 [测试与交付](testing-release.md)。
+
+## 怎样查清一次玩家操作何时算成功
+
+先用显示名找到原版对象的定义，在创建这个对象的函数里读它实际安装的组件、设置的回调。两个建筑都能「收获」，使用的组件可能不同。拿已查到的组件名和方法名去定位 `actions.lua` 的目标分支，再打开那个组件的实现。要判断走开会不会取消，再查对应状态图的执行和退出位置。
+
+以 765779 原版为例，高脚鸟巢的 `PICK` 调用 `pickable:Pick` 后直接返回真。巢自己的 `onpickedfn` 运行时蛋的可采标志还没清除，巢后来发的 `picked` 才能同时取到这座巢、采集者和已更新的状态。同版本的蘑菇农场挂的是 `harvestable`；`HARVEST` 返回这座农场的 `Harvest(doer)` 结果。组件先检查能否采收，再把产量清零，回调一次，随后按数量生成产物并尝试交付，最后返回真。记录成功收过几次可以在此处按本次调用记一次。要记录实际进包多少，还要跟产物交付。积雪也会让这座农场减剩余收获次数并清空产量。
+
+原版锚点为 `scripts/prefabs/tallbirdnest.lua:51–62,158–181`、`scripts/components/pickable.lua:535–581`、`scripts/prefabs/mushroom_farm.lua:115–143,365–368`、`scripts/actions.lua:1933–1943,2651–2656` 和 `scripts/components/harvestable.lua:176–215`。套到新对象时，让一次成功、一次取消或拒绝、一次与玩家无关的状态变化作对照，核对被操作的实体、操作者以及决定记账的那一步。

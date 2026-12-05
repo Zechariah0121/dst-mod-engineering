@@ -148,3 +148,11 @@ local assets = {
 源码核对入口：`prefabs/cane_candy_fx.lua:16-42,49-65,68-131`、`components/health.lua:590`、`components/dynamicmusic.lua` 的绑定/解绑；参数参考随工具提供的《FMOD Designer 2010》80、142、152-157、205 页。行号与工具文档有各自版本范围；现代 FMOD Studio 文档可帮助理解概念，不能代替目标 DST 版本的实际验证。
 
 相关工程案例：[同步换态后的声音重启与消费末段清理](lulu-clocks-sound.md)，按其中的项目条件与验证范围使用。
+
+## 地皮脚步没声音
+
+**人物有脚步声，小动物或大生物踩同块地皮无声。** 先记录走路或跑步、实际地皮和发声端，再核对 `scripts/tiledefs.lua` 配置的 `walksound`、`runsound` 以及 `scripts/worldtiledefs.lua:164–196` 最后交给 `SoundEmitter:PlaySound` 的完整路径。常规地面脚步会用 `smallcreature` 或 `largecreature` 给事件追加 `_small`、`_large`，骑乘时还要核对作为体型判断对象的坐骑。若复用这条路径做自定义地皮，检查完整的三种事件各自是否存在。
+
+**Lua 走到了 `PlaySound`，仍然听不到。** 核对目标版本是否加载了对应的 FEV 工程及其 FSB 依赖，分别查无后缀和带后缀的完整事件名。以同一工程中已知能播放的事件做正对照。能查询到事件再核对启动、活动通道和 PCM，最后在客机按相同角色、地皮、走跑动作、距离和音量播放对照。Lua 日志、字符串搜索和 FSB 文件大小只能帮助缩小排查范围。
+
+原版月亮真菌地 `FUNGUSMOON` 使用 `grotto/movement/grotto_footstep`。在相同的 FMOD Ex 环境中，765609 音库缺失 `_small`、`_large`，765779 的 `grotto.fev` 可以找到两条事件并离线混出非零 PCM，两份配套 FSB 字节一致。无后缀事件两版均可用。Mod 若直接调用这些原版事件且要支持 765609，可按自身玩法选择无后缀或自有事件。复用原版地皮自动分派时仍要核对所有会选中的后缀。 [版本与验证范围](../docs/version-765779.md#月亮真菌地的脚步声修复)

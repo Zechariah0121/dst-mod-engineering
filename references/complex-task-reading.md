@@ -1,6 +1,6 @@
 # 复杂开发问题的渐进读取
 
-先把问题写成实际行为链，再读决定当前实现的合同。已经明确的条件、交接与退出可在所选记录内闭合时，就回到目标 Mod 核对接线。出现版本差异、排除范围或缺少真实消费者时，沿缺口追局部源码。
+先把问题写成实际行为链，再读决定当前实现的合同。首项正文能说明本题的条件、交接与退出时，就回到目标 Mod 核对接线。首项留下实际决策缺口时，先看同批已有的相关正文及指南上下文，再定向补读。出现版本差异、排除范围或缺少真实消费者时，沿缺口追局部源码。
 
 以下五类问题展示首读与条件化补读。条目自身的 Scope、证据类型、状态和更正继续生效；实际目录与文件指针从当前 CATALOG 获取。
 
@@ -10,9 +10,9 @@
 
 目录用于找候选。选中记录后读取完整 claim 或 API 对象，连同 Scope、状态、unknowns、compatibility、顶层来源/limitations 和实际 evidence refs。API 要读参数、返回、前提、副作用、生命周期与 visibility。文件读取也可一次读所选条目全文，再按其本文件引用定位证据。Core 的 correction_refs 与历史来源沿原文展开。[检索规则](kb-retrieval.md) · [机制族合同](../docs/native-mechanisms.md)
 
-- 机制族完整 MCP 可用 `get_entry(id="EXP-FISH-001", projection="reviewer", view="reviewer", pointer="/api_contracts/2", max_bytes=24000)`。API 查找用无参数符号，例如 OceanFishingTackle:SetupLure，并显式选择 native_mechanism/reviewer。
-- Core 的逐 claim 可用目录 `read_public_entry(id="DC-C01", purpose="review", pointer="/claims/1", max_bytes=24000)`。完整模式可用 `get_entry(id="NC-N004-FINAL-07", projection="reviewer", view="reviewer")`，再按实际 typed_atoms/record_pointer 展开。Core 的 get_entry 调用省略 pointer 与自定义 max_bytes。
-- 预算出现 withheld 或 whole_value_delivered=false 时，按返回提示续读完整原子并展开引用。完整模式与目录模式按当前会话实际工具集选择。file-local 事件处理器按其登记事件接入，公开方法按原文接收者调用。
+- 机制族公开读取可用 `get_entry(id="EXP-FISH-001", pointer="/api_contracts/2", max_bytes=24000)`。API 查找用无参数符号，例如 `lookup_api(symbol="OceanFishingTackle:SetupLure", family="native_mechanism")`。
+- Core 公开读取也可用 `get_entry(id="DC-C01", pointer="/claims/1", max_bytes=24000)`。两族均读 `objects[].value` 和实际 `pointer`。如会话只有旧目录两工具，可用 `read_public_entry(id="DC-C01", purpose="review", pointer="/claims/1", max_bytes=24000)`。
+- 需要更多正文时按实际 `continuation` 补读，达到预算上限仍不足时按 CATALOG 的 file/pointer 读文件。file-local 事件处理器按其登记事件接入，公开方法按原文接收者调用。
 
 ## 巢穴昼间放出、夜晚回巢，结算与读档数量正确
 

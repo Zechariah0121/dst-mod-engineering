@@ -53,6 +53,40 @@ class ReviewCommandTests(unittest.TestCase):
         self.assertEqual(read['entry_registration']['coding_status'], 'hold')
         self.assertIn('source_references', read)
 
+    def test_read_and_review_accept_the_same_bound_continuation(self):
+        code, first = self.invoke(['read', 'EXP-FISH-001', '--pointer', '/api_contracts/2', '--max-bytes', '3500'])
+        self.assertEqual(code, 0)
+        self.assertFalse(first['complete'])
+        followup = first['continuation']['arguments']
+        arguments = [followup['id'], '--pointer', followup['pointer'], '--cursor', followup['cursor'],
+                     '--max-bytes', str(followup['max_bytes'])]
+        code, read = self.invoke(['read', *arguments])
+        self.assertEqual(code, 0)
+        code, review = self.invoke(['review', *arguments])
+        self.assertEqual(code, 0)
+        self.assertEqual(read, review)
+        self.assertTrue(read['complete'])
+        self.assertEqual(read['objects'][0]['pointer'], '/api_contracts/2')
+
+    def test_review_keeps_explicit_view_in_continuations(self):
+        code, first = self.invoke(['review', 'EXP-FISH-001', '--view', 'decision', '--max-bytes', '3500'])
+        self.assertEqual(code, 0)
+        self.assertFalse(first['complete'])
+        self.assertEqual(first['view'], 'reviewer')
+        followup = first['continuation']['arguments']
+        self.assertEqual(followup['view'], 'reviewer')
+        code, page = self.invoke(['review', followup['id'], '--view', followup['view'],
+                                  '--cursor', followup['cursor'], '--max-bytes', str(followup['max_bytes'])])
+        self.assertEqual(code, 0)
+        self.assertTrue(page['complete'])
+        self.assertEqual(page['view'], 'reviewer')
+
+    def test_review_api_rejects_the_id_view_option(self):
+        with contextlib.redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as error:
+            run_kb.main(['review', '--api', 'Deployable:CanDeploy', '--view', 'evidence'])
+        self.assertEqual(error.exception.code, 2)
+        self.assertIn('--view apply to ID review', stderr.getvalue())
+
     def test_unknown_id_and_bad_pointer_fail(self):
         for arguments in (['read', 'NOT-A-RECORD'], ['read', 'EXP-FISH-001', '--pointer', '/../bad'],
                           ['read', 'EXP-FISH-001', '--max-bytes', '999999'], ['find', 'fish', '--limit', '31']):

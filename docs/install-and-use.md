@@ -1,10 +1,10 @@
 # 安装与使用 / Installation and use
 
-当前包的版本与登记数量分别见 RELEASE-MANIFEST、FAMILY-REGISTRY 和 CATALOG。
+当前包的发行身份见 `RELEASE-MANIFEST.json`，登记数量由 `FAMILY-REGISTRY.json` 和 `CATALOG.json` 记录。
 
 ## 下载与解压
 
-从[最新发行版](https://github.com/Zechariah0121/dst-mod-engineering/releases/latest)下载 [dst-mod-engineering.zip](https://github.com/Zechariah0121/dst-mod-engineering/releases/latest/download/dst-mod-engineering.zip)：一个完整包包含 Skill、知识、开发脚本、来源准备与 MCP。网页和离线阅读使用同一包，具体版本与数量以下载包内的清单为准。
+从本版发行页下载 `dst-mod-engineering.zip` 和 `SHA256SUMS.txt`。完整包包含 Skill、知识库、开发脚本、来源准备工具和只读 MCP。包内的 `RELEASE-MANIFEST.json` 记录版本及逐文件校验值。[下载 v2026.12.05.8](https://github.com/Zechariah0121/dst-mod-engineering/releases/tag/v2026.12.05.8) · [765779 适配记录](version-765779.md) · [11 月 18 日发行历史](local-release-20261118.md)
 
 对照同版 `SHA256SUMS.txt` 后完整解压。ZIP 顶层只有 `dst-mod-engineering/`，直接包含 `SKILL.md`。安装时保留整个目录，包括知识、MCP 服务、来源准备文件和许可证；不要只复制入口文件。包内 `RELEASE-MANIFEST.json` 记录逐文件 SHA-256 与相应登记目录计数；历史 [v2026.10.25.4](https://github.com/Zechariah0121/dst-mod-engineering/releases/tag/v2026.10.25.4) 仍为 187 条，不与本版混用。
 
@@ -21,20 +21,28 @@
 
 `~` 属于运行 Agent 的主机。刷新技能列表或重启会话后，确认实际读取的 `SKILL.md`、相关专题和 `knowledge/`。不能自动发现时直接读取其绝对路径。官方来源及云端差异见 [Agent 接入](../references/agent-setup.md)。更新前保存定制版，避免同名副本混淆。
 
-提供任务、Mod 根目录与实际 DST 版本；核对当前源码时再提供合法本地 `data/databundles/scripts.zip`。没有 MCP 时按 [知识文件入口](knowledge-integration.md) 选少量相关条目，报告文件读取，不需要安装或启动服务。
+提供任务、Mod 根目录与实际 DST 版本。核对游戏行为时，用任务所指游戏或旧服的合法 `data/databundles/scripts.zip` 直接查定义和调用方。仅有文件权限时，从 CATALOG 定位四族记录，从 Skill 专题表和工程案例索引打开指南。 [知识文件入口](knowledge-integration.md)
 
 ## 默认知识读取与显式来源维护
 
 默认 MCP 无需源码准备。在包根运行 `python -B -X utf8 run_kb.py mcp-config`，将配置接入客户端；默认 `auto` 提供 11 个工具。自然问题、按 ID 或 API 读取均走公共知识入口，`review ID` / `review --api` 也无需源码。显式 Coding、来源 epoch 与证据展开仍使用原有来源和准入守卫。
 
-来源证据仅按维护任务显式准备；使用下面的手动命令，核对来源身份和逐引用状态。准备状态、失败处理与重连见[源码维护](source-compatibility.md)。
+任务指定知识包、附件或发行版本时，从指定包执行 `python -B -X utf8 run_kb.py status`，并在当前 MCP 连接调用 `search_catalog(query="", limit=1)`。两份回执的 `package_version`、`manifest_sha256` 应与指定包一致。用 `manifest_status` 区分 `AVAILABLE`、`MISSING` 与 `INVALID`。握手可见时，同样检查 `initialize.result.serverInfo` 的发行字段。其 `version` 是 MCP 服务版本。连接身份缺失或不符时，直接使用完整解压的指定包，无需修改全局配置。可从其包根运行命令，或从任意工作目录指定入口的绝对路径。
+
+```text
+python -B -X utf8 "<指定包绝对路径>/run_kb.py" status
+python -B -X utf8 "<指定包绝对路径>/run_kb.py" find "夜视 耗燃料 帽子" --limit 5
+python -B -X utf8 "<指定包绝对路径>/run_kb.py" review EXP-CHAIN-GEAR-001 --pointer /claims/0
+```
+
+只有任务授权维护来源证据，或使用经来源校验的功能时，才按需准备缓存并核对逐引用状态。只读查源示例见下文。 [源码维护](source-compatibility.md)
 
 ## 手动来源准备与严格完整模式
 
-需要 Python 3.10+ 与 SQLite FTS5，MCP 与来源准备使用标准库。当前核验目标及证据环境见[源码维护](source-compatibility.md)。在包根运行手动准备：
+需要 Python 3.10+ 与 SQLite FTS5，MCP 与来源准备使用标准库。本轮以 `765779 / Steam build 27075228` 的 `scripts.zip` 完成严格来源准备，回执为 `LOCAL_RUNTIME_PREPARED`，独立证据快照为 `PARTIAL`。服务环境仍为 `source_epoch=759671`。输入哈希及逐引用范围见[源码维护](source-compatibility.md)。在包根运行手动准备：
 
 ```text
-python -B -X utf8 prepare_sources.py --source "<762172 scripts.zip>"
+python -B -X utf8 prepare_sources.py --source "<目标 scripts.zip 的绝对路径>"
 python -B -X utf8 run_kb.py status --mode full
 python -B -X utf8 run_kb.py mcp-config --mode full
 ```
@@ -51,7 +59,7 @@ python -B -X utf8 run_kb.py serve --mode full
 
 完整运行环境位于本地 `cache/runtime/`；独立证据快照位于 `cache/evidence/`。来源局部缺口可激活 partial 证据快照，旧完整环境保留原来源身份；公共发现与正文读取继续可用，详见[证据快照](evidence-snapshots.md)。恢复 Lua 留在本地。损坏构建会隔离保留，修复后重新准备；进程退出自动释放准备锁。
 
-命令行查询使用 `call`；只有它接受 `--tool`、`--arguments-file` 与 `--source-epoch`：
+需要传入完整 MCP 工具参数时，使用 `call --tool NAME --arguments-file PATH`。历史来源参数可用 `call --source-epoch 759671` 或 `review --source-epoch 759671`。例如可从文件传入任务上下文参数。
 
 ```text
 python -B -X utf8 run_kb.py call --mode full --tool get_context_bundle --arguments-file examples/review.json
@@ -61,7 +69,7 @@ python -B -X utf8 run_kb.py call --mode full --tool get_context_bundle --argumen
 
 ## 启动模式与公开目录审阅
 
-普通知识读取无需准备来源；维护来源证据或使用严格完整模式时，按任务显式手动准备。`--mode` 可用于 `run_kb.py` 各位置子命令，支持：
+`--mode` 用于 `serve`、`status`、`validate`、`reindex`、`call` 和 `mcp-config`。常用只读命令 `find`、`read`、`review` 各有独立参数，可用各自的 `--help` 查看。用 `find QUERY --limit N` 定位，用 `review ID --pointer POINTER` 读正文，用 `review ID --cursor CURSOR --max-bytes N` 续读，并保留回执的非空 pointer 和显式 view。ID 阅读支持 `--view reviewer|decision|evidence`。兼容入口 `read ID` 支持 pointer、cursor 和预算。按符号定位可用 `review --api "Deployable:CanDeploy" --source-file scripts/components/deployable.lua --limit 5`。
 
 | 启动选项 | 行为 |
 |---|---|
@@ -75,10 +83,11 @@ python -B -X utf8 run_kb.py call --mode full --tool get_context_bundle --argumen
 
 ## 开发辅助脚本
 
-在包根目录，用 Python 3.10+ 读取本地源码：
+在包根用 Python 3.10+ 直接读目标版本的归档。下面的命令只读 ZIP。
 
 ```text
 python -B scripts/dst_zip_tool.py --zip "<scripts.zip>" info
+python -B scripts/dst_zip_tool.py --zip "<scripts.zip>" grep "Deployable:CanDeploy" --path scripts/components/deployable.lua
 python -B scripts/dst_zip_tool.py --zip "<scripts.zip>" show scripts/components/combat.lua --start 1 --count 80
 ```
 

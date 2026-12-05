@@ -1,4 +1,4 @@
-# 动作时钟、同步重入与声音收尾
+# 读书施法的动作时钟、同名状态重入与吃糖后的声音收尾
 
 适用于角色主端 SG 的动作时长、消费回调和声音退出研究。案例来源与范围见[工程案例索引](lulu-case-index.md)；基础机制见[StateGraph](characters-brains-stategraphs.md)、[生命周期](lifecycle-save.md)、[音频](audio-particles.md)与[测试](testing-release.md)。
 
@@ -8,9 +8,11 @@
 
 本轮只做源码与身份静态核验、读取派生运行摘录；未执行附件脚本或重跑历史测试。下文“历史专服”表示研究包所报单分片、无真实客户端运行。原 manifest/log 只有哈希与选行摘录，完整原件未在本轮研究重新读取；发布 source/release 对应来自证据索引与研究报告，未重跑发布核验。代码与私人日志不随本参考稿分发；包内相对路径供持有研究包者定位，不能当成已附带依赖。
 
+2026 年 11 月 24 日另行对照游戏 763928 的真实 scripts.zip，本文涉及消费、同步分派、状态切换和移动意图的 `eater.lua`、`entityscript.lua`、`stategraph.lua`、`locomotor.lua` 整文件与 761239 归档逐字节一致。露露项目的帧数、魔力阈值和历史专服记录仍按上面的原始版本解释。
+
 ## LULU-02：先分清时钟消费者，再决定如何变速
 
-**源码事实。** `scripts/stategraph.lua:661–704` 用传入 dt 推进 timeinstate、timeout、timeline 与 onupdate；`:733–758` 的外层 Update 用 GetTime 差量，且无 onupdate 时可能按下一事件/timeout 请求睡眠。仅替换 UpdateState 的 dt，不能据此认定动态资源变化会逐帧反映。
+**读书施法的抬手、结算和收尾怎样一起变快？** `scripts/stategraph.lua:661–704` 的 UpdateState 用局部 dt 推进 timeinstate、timeout、timeline 和 onupdate。在本案例，让这个 dt 与人物及明确持有的 FX 动画倍率同步，保留原生 animover 自然收尾。下次能读的时间仍取世界 GetTime 算出的绝对冷却，DoTaskInTime 与声音任务另有调度。外层 Update 在 `:733–758` 从 GetTime 求差，无 onupdate 时可能睡到下个节点；魔力变化要逐帧响应还需保留原状态的更新。
 
 **项目方案。** `代码与测试/Iluneth/scripts/iluneth/reset/cast_recovery.lua:9–56` 每次以魔力得到时长倍率 m，转发一次旧 UpdateState(dt/m)，保留含 nil 的多返回值，同时让人物与明确字段中的 FX 以 1/m 推进动画；timeline 扣费后仍处原 statemem 才刷新倍率。`fortune_casting.lua:38–67` 保留并转发 onupdate，让这些状态持续更新。适用对象由角色、法典和状态条件限定。基础倍率、魔力曲线及 FX 列表属于项目设计。
 
@@ -28,21 +30,25 @@
 
 **处理：限定采纳。** 新增时钟归属和外层调度反例，复用已有 SG/所有权原则，不推广具体曲线、帧数或包装器方案。
 
-## LULU-03：业务成功返回后，复核旧状态是否仍有执行权
+## LULU-03 吃糖的 oneat 监听切到 hit，或重新进入同名状态
+
+糖已经吃成功，监听器仍可能在 `EatOne` 返回前让角色受击、退出或重新进入同名状态。消费前保存本轮的 `mem = inst.sg.statemem`。成功返回后先检查 `inst:IsValid()` 和 `inst.sg.statemem == mem`，二者都成立才由本轮标记成功、播放吃声。已退出就让旧回调结束，保留已提交的一次消费。仅比较状态名称会把同名的新一轮误当成旧轮。历史单分片专服的受击用例观察到消费一次、播放调用零次；真人客机上的听感仍待测。
 
 **源码事实。** `components/eater.lua:270–284` 依次 PushEvent(oneat)、oneatfn、OnEaten、HandleEatRemove，最后成功返回。`entityscript.lua:1312–1345` 直接调用 EntityScript 监听函数，但 SG 事件另有立即处理/入队分支，不能写成“一切 PushEvent 都同步”。`stategraph.lua:529–599` 有效切态先 onexit，再新建 statemem，后 onenter；同名重入也不复用该表。
 
-**反例与项目方案。** oneat 监听在同一调用栈切到 hit，旧 onexit 已清理；EatOne 随后仍可成功返回。若此时无条件 PlaySound，就会在清理之后重新发声。`代码与测试/Iluneth/scripts/stategraphs/iluneth_candybag.lua:143–155` 在消费前保存 mem，成功返回后确认实体有效且 statemem 仍是 mem，才标记消费并启动表现。`fortune_casting.lua:43–54` 对旧 onenter 同样复核；原生 book 的 repeat 分支可在 onenter 内直接转 book2，仅比较状态名不能辨认同名新一轮。
+糖袋的消费、状态身份检查和声音写入位于 `代码与测试/Iluneth/scripts/stategraphs/iluneth_candybag.lua:143–155`。如果旧 onexit 已清理句柄，旧回调无条件 PlaySound 会把声音重新启动。`fortune_casting.lua:43–54` 在旧 onenter 返回后也要复核身份，原生 book 的 repeat 分支即可在 onenter 内直接转 book2。
 
 历史运行 `554214d286484bb4a2852e99d1ca4a38` 摘录原日志967行记录 oneat_interrupt 消费1、Play0，与匹配夹具真实 Eater 加监听切 hit 的断言一致。这里业务消费成功仍然成立，不能因旧状态失权而重试消费。
 
 **处理：采纳为条件化反例。** statemem 身份用于这类同步生命周期边界；它不是线程锁、回滚或异步 RPC 去重协议。实体移除、回调抛错、第三方复用 mem 等未实测。
 
-## LULU-04：下一轮准入与已提交一口的尾段分开
+## LULU-04 连续吃糖时，最后一颗糖的咀嚼声提前消失
+
+角色接近满魔，最后一颗糖已消费、咀嚼声却被状态退出截断时，把“要不要再吃一口”的判断放到本轮动画 timeout。咬前达到阈值即可收手；咬后用本轮 `statemem.atecandy` 让尾音随原 timeout 收完，到时重新读魔力和余糖再决定下一口。移动、受击、死亡或失去糖袋时仍立即退出，在 `onexit` 对具名句柄执行 `KillSound`。这样最后一口能走完原有播放窗口，也不会为了尾音多扣一颗糖或推迟受击。历史专服核过一次消费、一次播放调用与退出清理；实际音频持续时间和客机听感仍待实测。
 
 **项目事实。** 糖袋第37帧消费，第71帧 timeout；手动 >=100% 停止、自动启动 <75% 且停止 >90%，均是项目需求。旧 `代码与测试/重构记录/20261104_主动糖声与前端入口/candy/iluneth_candybag.before.lua:73–78` 每次达到阈值便退出，消费导致跨阈值后可能立刻 KillSound。
 
-当前 SG `:73–80,139–167` 分开三个条件：咬前满足阈值可结束；成功消费并保持状态执行权后允许现有 timeout 尾段自然完成，再决定是否开下一口；移动、受击、死亡、失袋等硬中断仍走退出清理，不为了尾音延迟它们。`:32–46` 清理具名声音句柄。具名句柄并不能证明 FMOD 事件是循环事件，原版 layer sound 的具名管理也有明确非循环注释。
+该项目 SG 的 `:73–80,139–167` 给出逐帧判断、消费后复核与 timeout 分支，`:32–46` 清理具名声音句柄。具名句柄本身无法说明 FMOD 事件是否循环，原版 layer sound 的具名管理也有明确的非循环注释。
 
 历史 `554214d286484bb4a2852e99d1ca4a38` 摘录985/994行分别记录 manual_final/automatic_final 消费1、Play1；995行 DONE 明写 no audio claim。匹配的 `代码与测试/重构记录/20261104_主动糖声与前端入口/candy/native_fixture.lua:24–55,79–92` 使用真实糖跨阈值，审计并转发 Play/Kill。其 active 是夹具布尔：只能证明调用窗口与配对，不能证明原生声音持续、音频解码、银行加载、波形、扬声器听感或远端同步。automatic_final 直接进入晚期自动一轮，不证明完整自动起手链；75% 边界另属源码及替身合约。
 

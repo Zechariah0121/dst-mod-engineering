@@ -2,7 +2,7 @@
 
 来源与 API 合同：[机制研究](../knowledge/research/native-mechanisms/nests_and_child_population-6cf14996d5ae.json)。
 
-`EXP-NEST-001` 补普通库存与放出，`EXP-NEST-002` 补成员资格和入巢终态，`EXP-NEST-003` 补应急预算。来源为 762172 / build 26474873 的静态 Lua，尚未运行游戏。已有 [Brain、SG 与 GOHOME 接线](creature-ai-practical.md)和[保存与引用恢复](save-recovery-architecture.md)继续复用其各自范围。
+`EXP-NEST-001` 补普通库存与放出，`EXP-NEST-002` 补成员资格和入巢终态，`EXP-NEST-003` 补应急预算。三条机制研究的来源为 762172 / build 26474873 的静态 Lua。下文捕获段另附 765779 普通蜂箱的隔离专服结果。已有 [Brain、SG 与 GOHOME 接线](creature-ai-practical.md)和[保存与引用恢复](save-recovery-architecture.md)继续复用其各自范围。
 
 ## 固定种群可以直接使用 ChildSpawner
 
@@ -60,7 +60,10 @@ end
 
 ### 捕获与家退出
 
-`OnChildKilled` 同时处理死亡、移除、捕获和 `detachchild`。捕网完成时，蜜蜂先发 detachchild，再把同一实体交给操作者库存，因此这个处理器也用于仍存活孩子的脱离。它撤外部登记，之后补充机制按总数缺口工作。来源 `NEST-S01`、`NEST-S17`、`NEST-S34`、`NEST-S35`。
+玩家白天在自己造的蜂箱旁用捕虫网活捉一只刚飞出来的工蜂时，面板要区分这只蜂退出、整箱外出数、补员和回家交花粉。  
+**被捕的工蜂退出外出名册。** `OnChildKilled` 同时处理死亡、移除、捕获和 `detachchild`。蜜蜂捕网完成时先发 `detachchild`，撤掉这只的外部登记，再把同一活蜂交给操作者库存。它的 `homeseeker.home` 此时还可能指向原箱。来源 `NEST-S01`、`NEST-S17`、`NEST-S34`、`NEST-S35`。  
+**同一次挥网还会惊动同巢的蜂。** 原版 `Workable` 先发 `worked`，`beecommon.OnWorked` 可使该箱的留守成员先作为护巢蜂飞出。765779 隔离专服的普通蜂箱实测从「箱内 3、外出 1」变为「箱内 0、外出 3」，原箱总数从 4 降为 3，背包多一只活蜂，蜂蜜维持 0。待原版补员计时到期，箱内变为 1、外出仍为 3、总数恢复为 4。该次缩短了等待时间。护巢数量由当时库存与放出是否成功决定。源码 `components/workable.lua:149/163`、`brains/beecommon.lua:12–38`、`worldsettingsutil.lua:50–58`。  
+**面板以服务器的箱为准。** 一次操作能影响多个实体。结算后的巢内 `childreninside`、已登记外出 `numchildrenoutside` 和总数 `NumChildren()` 从该箱的 `childspawner` 一起取值。面板打开、重连或数据更新时由客机读取这份最新快照。原版按总数缺额补员，可以按原版计时器到期与实际巢内增量记账。要单记带花粉回家，在 `childgoinghome` 内采集仍活着的归巢蜂及花粉，再从 `harvestable.produce` 读取结算后实际蜜量。765779 同次专服的另一箱中，带 5 朵归巢时蜂蜜维持 0，带 6 朵归巢时从 0 到 1。源码 `components/childspawner.lua:169–189/668–684/739–756`、`prefabs/beebox.lua:144–151`、`components/pollinator.lua:28–30`、`components/harvestable.lua:128–140`。上面的数字来自 765779 原版专服。目标面板的收发和重进还要用实际非房主核对。
 
 单独移除 ChildSpawner 会撤其监听并取消保存于 `self.task` 的周期任务，孩子实体和它们的 home 引用还有各自生命周期。整个家被移除时，HomeSeeker 的家移除监听再清关系。需要运行中撤组件并保留巢实体的功能，按自己的退出政策处理剩余孩子，并核对唤醒时已排队的零延迟工作。来源 `NEST-S03`、`NEST-S12`、`NEST-S23`、`NEST-S36`。
 
@@ -78,4 +81,4 @@ end
 
 当前 OnLoad 用 `saved_value or current_value` 恢复 spawning、regening 等标志。若某个自有可保存开关要求已存 false 覆盖构造 true，应在该功能真实的加载入口明确应用这个值。普通固定政策按当前场景重新启停即可，是否持久化开关由需求决定。来源 `NEST-S09`。
 
-实际接入后核对总数、生成返回、回巢一次返还、捕获后的外部撤回和所选应急预算。改变保存政策或运行中拆组件时，再覆盖对应恢复/退出路径。本轮只完成静态来源及合同核对，实际落点、动作抵达和客户端表现待目标实现验证。
+实际接入后核对总数、生成返回、回巢一次返还、捕获后的外部撤回和所选应急预算。改变保存政策或运行中拆组件时，再覆盖对应恢复/退出路径。静态合同和普通蜂箱专服对照覆盖本页所述原版范围。自有巢穴的落点、动作抵达和客机表现还须随目标实现验证。

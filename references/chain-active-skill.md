@@ -1,8 +1,8 @@
-# 黄杖普通地面施法完整链
+# 原版唤星者魔杖（黄杖）的普通地面施法与自写结算示例
 
 ## 读取范围与顺序
 
-本篇适用于开发或审查“手持法杖、地面选点、起手可中断、服务器执行帧提交”的有限主动技能。具名原版样本为 `yellowstaff` 的普通鼠标地面空点 `CASTSPELL`，无活动物品和其他右键覆盖。来源为冻结归档 `762172`，ZIP SHA256 为 `733a0f7f97ace5a76aa5acee95405a6ec01697d93d844eeb4ecce7c001306980`，已与本次安装的游戏归档核对一致。研究登记保持 `runtime_verified=false`；末节分别列出静态、替身与有限专服验证。
+本篇适用于开发或审查“手持法杖、地面选点、起手可中断、服务器执行帧提交”的有限主动技能。具名原版样本为唤星者魔杖（`yellowstaff`）的普通鼠标地面空点 `CASTSPELL`，无活动物品和其他右键覆盖。原研究使用冻结归档 `762172`，ZIP SHA256 为 `733a0f7f97ace5a76aa5acee95405a6ec01697d93d844eeb4ecce7c001306980`。研究登记保持 `runtime_verified=false`。末节分别列出静态、替身与有限专服验证；后续 763928 的特定客机施法与中断另见[客机验收](../docs/player-latency-acceptance.md)。
 
 1. 先确认本次玩法契约与服务器结算，再读可取消动作的接入流程。[法术与自定义数值](spells-and-custom-stats.md) · [动作接入](action-lifecycle-architecture.md)
 2. 从目录按 `file` 和 `pointer` 读取 `EXP-ACT-001`、`EXP-ACT-002`、`EXP-ACT-003`，用于定位通用预演、权威执行和重入问题。普通 PICK 的具名 Scope 继续保留，右键施法的实际差异沿本篇来源核对。[知识目录](../knowledge/CATALOG.json)

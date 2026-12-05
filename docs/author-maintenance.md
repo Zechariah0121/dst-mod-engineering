@@ -71,7 +71,7 @@ python -B -X utf8 scripts/rebuild_knowledge.py `
 ## 输出与审阅
 
 - `derived/CATALOG.json`：按现有四族登记成员重建，标题纠错直接反映在这里。
-- `derived/author-record-index.json`：300 条完整作者记录、文件定位和内容哈希；用于离线检查修改后正文，**不是服务运行索引**。
+- `derived/author-record-index.json` 保存本次四族登记的完整作者记录、文件定位和内容哈希，供离线核对修改后的正文。记录数可与同次生成的 `derived/CATALOG.json` 核对。
 - `pending-review.json`：具体 ID、修改 JSON pointer、技术分类、合同 symbol/atom/字段、身份映射行及 owner basis。只有 `/title` 修改被识别为标题文案；claim 中的任何文字变化都保守地要求技术复核。
 - `preserved/`：当前合同映射和身份映射的原始字节，供比较和恢复，不冒充新语义产物。
 - `candidates/`、`historical-receipt.json`：选择历史生成器后产生的未批准候选、规则审计、不变原子证明、丢弃对象、生成器指纹及与发布产物的结构比较。
@@ -94,7 +94,7 @@ python -B -X utf8 scripts/rebuild_knowledge.py `
 
 ## 实际隔离演练
 
-证据位于工作区 `05-research-history/reader-evidence-maintenance-20261112/implementation/round3/`。`final-exact-rehearsal/` 保留修复前双基线和纠错演练；`identity-repair-adopted/` 保存修复备份、审计、源码核查与修复后0 gap基线；`baseline-repaired-repeat/` 保存修复后重复构建；`stage-title-verified/` 保存最终可读/可构建标题候选的元数据及实际读取结果；`stage-technical-final/` 保存拒绝技术stage和1个确切身份gap的演练。`exercise.py` 可对一个新输出目录复跑离线演练。
+要在自己的材料上复查，可按本页开头的命令分别准备基线与候选，再读取输出目录里的 receipt 和 `pending-review.json`。下面两例分别列出文案修订和技术含义变化时要核对的结果。
 
 - 文案：`NC-N002-FINAL-01.title` 中 `Action意图链` 改成 `Action 意图链`。一次入口更新目录和完整正文索引；技术原子不变，保留映射有原子级证明，登记和旧 review 不被批量更新。
 - 技术：同一记录 `/claims/0/statement` 将“按追加顺序生成 code”改成“不保证按追加顺序生成 code”。这是**未批准的含义变更模拟**，不是已核实的游戏事实。pending 指明 `AddAction`、`SetClientRequestedAction` 的 `/claims/0` 合同、相应身份行和 owner basis。历史 rebase 确实丢弃旧原子绑定并运行语法推导；技术候选仍待复核，旧映射字节完整保留。修复前有6个身份gap，修复后的演练仅此变更原子的1行待核。`--stage-candidate` 对技术改动明确返回BLOCKED，不生成可误认为完整的公共候选。

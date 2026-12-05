@@ -1,0 +1,1356 @@
+{
+  "schema_version": "dst-mechanism-research/1",
+  "topic": "render_shader_particle",
+  "source_epoch": "762172",
+  "archive_sha256": "733a0f7f97ace5a76aa5acee95405a6ec01697d93d844eeb4ecce7c001306980",
+  "entries": [
+    {
+      "id": "EXP-RENDER-UI-001",
+      "title": "Image 的着色器选择与两组效果参数入口",
+      "aliases": [
+        "ImageWidget",
+        "Image:SetEffect",
+        "Image:SetEffectParams",
+        "UI 自定义着色器"
+      ],
+      "engineering_question": "给一张 HUD 或面板图像选择效果和设置四分量参数时，Lua 层实际调用哪些接口？",
+      "knowledge_status": "research",
+      "retrieval_status": "restricted",
+      "coding_status": "hold",
+      "scope": {
+        "source_epoch": "762172",
+        "game_version": "762172",
+        "steam_buildid": "26474873",
+        "observed_date": "2026-11-14",
+        "evidence": "current_local_archive_static_lua",
+        "runtime_verified": false,
+        "environment": "Image 与 ImageWidget 的 Lua 包装，以及 Quagmire 通知、PlayerHud 的 Moonstorm 图片和 MoonstormOver 的原版调用。",
+        "historical_dependencies": [
+          "既有 audio-particles guide 的 Asset 和 VFXEffect 路径是并行线索。"
+        ],
+        "exclusions": [
+          "不覆盖 UIAnim、AnimState、VFXEffect、shader 资产解析或 native uniform 绑定。"
+        ]
+      },
+      "claims": [
+        {
+          "id": "EXP-RENDER-UI-001-C01",
+          "kind": "NSF",
+          "statement": "Image 构造时创建 ImageWidget。Image:SetEffect(filename) 先向 ImageWidget 转发路径；路径精确等于 shaders/ui_cc.ksh 时，随后写入第一组效果参数 (0.784, 0.784, 0.784, 1)。Quagmire 通知的硬币图片使用这个路径。",
+          "evidence_refs": [
+            "RUI-S01",
+            "RUI-S02",
+            "RUI-S04"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-UI-001-C02",
+          "kind": "NSF",
+          "statement": "Image:SetEffectParams 和 Image:SetEffectParams2 各转发四个参数，两个 EnableEffectParams 包装分别转发 enabled。PlayerHud 的 Moonstorm 图片显式启用第二组，MoonstormOver 的更新函数分别提交两组参数。",
+          "evidence_refs": [
+            "RUI-S03",
+            "RUI-S05",
+            "RUI-S06"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-UI-001-C03",
+          "kind": "NSF",
+          "statement": "Image 继承 Widget。显式 Kill 停止 widget 更新、销毁子节点、解除父节点登记并移除 widget 实体。效果包装中没有单独的释放入口，原生 shader 资源的寿命待另核。",
+          "evidence_refs": [
+            "RUI-S01",
+            "RUI-S07"
+          ]
+        }
+      ],
+      "api_contracts": [
+        {
+          "symbol": "Image:SetEffect",
+          "source_file": "scripts/widgets/image.lua",
+          "visibility": "Lua method",
+          "parameters": [
+            "filename"
+          ],
+          "returns": "该 Lua 函数无显式返回值",
+          "preconditions": "Image 构造时已创建 ImageWidget。",
+          "side_effects": "转发 filename，路径精确命中特例时再写入 (0.784, 0.784, 0.784, 1)。",
+          "lifecycle": "效果设置在 Image 持有的 ImageWidget 上。继承的 Widget:Kill 负责 widget 退场。",
+          "evidence_refs": [
+            "RUI-S01",
+            "RUI-S02",
+            "RUI-S07"
+          ],
+          "unknowns": [
+            "可加载资源与原生失败行为待验证。"
+          ]
+        },
+        {
+          "symbol": "Image:SetEffectParams",
+          "source_file": "scripts/widgets/image.lua",
+          "visibility": "Lua method",
+          "parameters": [
+            "param1",
+            "param2",
+            "param3",
+            "param4"
+          ],
+          "returns": "该 Lua 函数无显式返回值",
+          "preconditions": "调用方持有已构造的 Image。",
+          "side_effects": "转发给该 ImageWidget 的第一组效果参数 setter。",
+          "lifecycle": "本定义内不改变该组 enable 状态。",
+          "evidence_refs": [
+            "RUI-S01",
+            "RUI-S03"
+          ],
+          "unknowns": [
+            "实值限制及原生提交时点待验证。"
+          ]
+        },
+        {
+          "symbol": "Image:SetEffectParams2",
+          "source_file": "scripts/widgets/image.lua",
+          "visibility": "Lua method",
+          "parameters": [
+            "param1",
+            "param2",
+            "param3",
+            "param4"
+          ],
+          "returns": "无显式返回值",
+          "preconditions": "持有有效 Image。",
+          "side_effects": "将四个参数原样交给 ImageWidget 的第二组 setter。",
+          "lifecycle": "第二组 enable 由独立包装转发。",
+          "evidence_refs": [
+            "RUI-S01",
+            "RUI-S03",
+            "RUI-S06"
+          ],
+          "unknowns": [
+            "原生参数生效时点与 shader 后端绑定待验证。"
+          ]
+        },
+        {
+          "symbol": "Image:EnableEffectParams",
+          "source_file": "scripts/widgets/image.lua",
+          "visibility": "Lua method",
+          "parameters": [
+            "enabled"
+          ],
+          "returns": "无显式返回值",
+          "preconditions": "持有有效 Image。",
+          "side_effects": "向 ImageWidget 转发第一组效果参数的 enabled 值。",
+          "lifecycle": "该包装只负责转发开关。",
+          "evidence_refs": [
+            "RUI-S01",
+            "RUI-S03",
+            "RUI-S05"
+          ],
+          "unknowns": [
+            "未核原生默认值、参数保留与启停时点。"
+          ]
+        },
+        {
+          "symbol": "Image:EnableEffectParams2",
+          "source_file": "scripts/widgets/image.lua",
+          "visibility": "Lua method",
+          "parameters": [
+            "enabled"
+          ],
+          "returns": "无显式返回值",
+          "preconditions": "持有有效 Image。",
+          "side_effects": "向 ImageWidget 转发第二组效果参数的 enabled 值。",
+          "lifecycle": "该包装只负责转发开关。",
+          "evidence_refs": [
+            "RUI-S01",
+            "RUI-S03",
+            "RUI-S05"
+          ],
+          "unknowns": [
+            "未核原生默认值、参数保留与启停时点。"
+          ]
+        }
+      ],
+      "mechanism_steps": [
+        {
+          "step": 1,
+          "description": "构造 Image 并添加 ImageWidget。",
+          "evidence_refs": [
+            "RUI-S01"
+          ]
+        },
+        {
+          "step": 2,
+          "description": "调用 Lua setter 选择效果并传入效果参数。",
+          "evidence_refs": [
+            "RUI-S02",
+            "RUI-S03"
+          ]
+        }
+      ],
+      "unknowns": [
+        "Lua 包装不能确定哪些 uniforms 生效、同名路径如何缓存、图形后端支持哪些 GLSL。"
+      ]
+    },
+    {
+      "id": "EXP-RENDER-VFX-001",
+      "title": "糖果手杖与橙杖皮肤 FX 的旋转粒子与逐粒子图集偏移",
+      "aliases": [
+        "cane_candy_fx",
+        "VFXEffect",
+        "AddRotatingParticleUV",
+        "SetUVFrameSize",
+        "逐粒子 UV",
+        "cane_candycane",
+        "orangestaff_candycane",
+        "SetRotationStatus"
+      ],
+      "engineering_question": "每颗粒子需要选不同贴图帧时，原版网络 prefab 怎样建本地发射器并提交图集偏移？",
+      "knowledge_status": "research",
+      "retrieval_status": "restricted",
+      "coding_status": "hold",
+      "scope": {
+        "source_epoch": "762172",
+        "game_version": "762172",
+        "steam_buildid": "26474873",
+        "observed_date": "2026-11-14",
+        "evidence": "current_local_archive_static_lua",
+        "runtime_verified": false,
+        "environment": "cane_candycane 与 orangestaff_candycane 装备入口生成的 cane_candy_fx，以及非专服实例（含可视主机）的本地发射器。其他 prefab 只作为 Lua 调用路径对照。",
+        "historical_dependencies": [
+          "references/audio-particles.md 有同 prefab 导航，EXP-PRES-003 覆盖另一具名 FX 的网络与清理。"
+        ],
+        "exclusions": [
+          "不覆盖 UV 在 GLSL 中的内部布局、粒子生命周期 GPU uniform、底层排序或跨端画面一致性。",
+          "cane_clear_fn 与 orangestaff_clear_fn 的独立换肤流程、远端复制与 native GPU/VFX 数据路径需另审。"
+        ]
+      },
+      "claims": [
+        {
+          "id": "EXP-RENDER-VFX-001-C01",
+          "kind": "NSF",
+          "statement": "cane_candy_fx 声明 fx/wintersnow_cane.tex 的 IMAGE 与 shaders/vfx_particle.ksh 的 SHADER。实体建立 Transform 和 Network，标记 SetPristine 与 persists=false；专服在 AddVFXEffect 之前返回。",
+          "evidence_refs": [
+            "RVFX-S01",
+            "RVFX-S03"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-VFX-001-C02",
+          "kind": "NSF",
+          "statement": "非专服分支声明 1 个发射器，槽 0 提交原版贴图与 shader、SetRotationStatus(0, true) 和 SetUVFrameSize(0, .125, 1)。每颗经此回调提交的是 AddRotatingParticleUV(0, lifetime, px, py, pz, vx, vy, vz, angle, ang_vel, u, 0)。u 为随机整数 0 到 7 乘 .125；同一 Lua 调用还单独传入角度与角速度。",
+          "evidence_refs": [
+            "RVFX-S02",
+            "RVFX-S03"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-VFX-001-C03",
+          "kind": "NSF",
+          "statement": "非专服实例用 nil 实体 lifetime 登记回调，移动量经 clamp 后给 Lerp，按 ticktime 缩放的范围与随机系数累加算发射量。每次累计严格大于 1 才提交一颗并扣 1。实体 onremove 清发射器登记；单颗 lifetime 和发射器 MaxLifetime 属于粒子配置。",
+          "evidence_refs": [
+            "RVFX-S03",
+            "RVFX-S04",
+            "RVFX-S10"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-VFX-001-C04",
+          "kind": "NSF",
+          "statement": "两种糖果皮肤的 fx_prefab 第一项都是 cane_candy_fx。主模拟初始化把这一项存入 vfx_fx；装备回调按需 SpawnPrefab，绑定装备者的 swap_object，卸装或物品移除时显式删除并清 _vfx_fx_inst。",
+          "evidence_refs": [
+            "RVFX-S05",
+            "RVFX-S06",
+            "RVFX-S07",
+            "RVFX-S08",
+            "RVFX-S09"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-VFX-001-C05",
+          "kind": "NSF",
+          "statement": "lighterfire 的对照分支使用 AddParticleUV 单独提交逐粒子 UV。cane_candy_fx 的调用多带 angle、ang_vel，同时显式打开该槽的旋转配置。",
+          "evidence_refs": [
+            "RVFX-S02",
+            "RVFX-S03",
+            "RVFX-S11"
+          ]
+        }
+      ],
+      "api_contracts": [],
+      "mechanism_steps": [
+        {
+          "step": 1,
+          "description": "权威皮肤装备回调生成具名网络 FX，绑定至装备者符号；非专服实例初始化本地发射器。",
+          "evidence_refs": [
+            "RVFX-S03",
+            "RVFX-S05",
+            "RVFX-S06",
+            "RVFX-S07",
+            "RVFX-S08",
+            "RVFX-S09"
+          ]
+        },
+        {
+          "step": 2,
+          "description": "对同一槽提交旋转开关和图集帧尺寸，每次发射给同一槽传角度、角速度和本颗粒子的 UV 偏移。",
+          "evidence_refs": [
+            "RVFX-S02",
+            "RVFX-S03"
+          ]
+        },
+        {
+          "step": 3,
+          "description": "由 EmitterManager 回调计算累计值并提交。卸装及物品移除清 FX 句柄，FX 自身的 onremove 清管理器登记。",
+          "evidence_refs": [
+            "RVFX-S04",
+            "RVFX-S07",
+            "RVFX-S10"
+          ]
+        }
+      ],
+      "unknowns": [
+        "本条覆盖实际 Lua 传参。原生角度和角速度的单位及积分、UV 和顶点生成、默认 shader variant、画面选帧、粒子达到上限后的处理及远端像素各待验证。"
+      ]
+    },
+    {
+      "id": "EXP-RENDER-UPDATE-001",
+      "title": "PostUpdate 的原版发射器与 updatelooper 调度边界",
+      "aliases": [
+        "PostUpdate",
+        "UpdateLooper_PostUpdate",
+        "EmitterManager",
+        "Hibernate",
+        "Wake",
+        "粒子发射调度"
+      ],
+      "engineering_question": "注册发射器或实体 PostUpdate 回调时，Lua 的调用顺序、入参与退场是什么？",
+      "knowledge_status": "research",
+      "retrieval_status": "restricted",
+      "coding_status": "hold",
+      "scope": {
+        "source_epoch": "762172",
+        "game_version": "762172",
+        "steam_buildid": "26474873",
+        "observed_date": "2026-11-14",
+        "evidence": "current_local_archive_static_lua",
+        "runtime_verified": false,
+        "environment": "原版 update、emitters、updatelooper 和 mainfunctions 的 Lua 实现。",
+        "historical_dependencies": [
+          "EXP-PRES-003 的 EmitterManagerClass:RemoveEmitter 历史合同。",
+          "N005-UI-C05 已记录 bramblefx 的 updatelooper 实例，它使用 OnUpdate。本条研究的是全局 PostUpdate 分派。"
+        ],
+        "exclusions": [
+          "不覆盖 Lua PostUpdate 与渲染、插值、present 或 native 暂停循环的实际先后。"
+        ]
+      },
+      "claims": [
+        {
+          "id": "EXP-RENDER-UPDATE-001-C01",
+          "kind": "NSF",
+          "statement": "全局 PostUpdate(dt) 先执行 EmitterManager:PostUpdate()，再执行 UpdateLooper_PostUpdate()，两个调用都未传 dt。PostPhysicsWallUpdate(dt) 是另一个 Lua 函数。",
+          "evidence_refs": [
+            "RUP-S01"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-UPDATE-001-C02",
+          "kind": "NSF",
+          "statement": "EmitterManager 按实体是否醒着与 lifetime 是否为 nil 登记。onremove 清四张登记表。主函数在实体睡醒入口按 inst.emitter 调 Hibernate 或 Wake 迁移已有登记。",
+          "evidence_refs": [
+            "RUP-S02",
+            "RUP-S04",
+            "RUP-S05",
+            "RUP-S06"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-UPDATE-001-C03",
+          "kind": "NSF",
+          "statement": "EmitterManager:PostUpdate 遇服务器暂停或 global_error_widget 时返回。醒着的无限记录调用 updateFunc()。对醒着或睡着的有限记录，先检查本轮开始时 lifetime 是否已非正，若是则移除实体，随后该记录的 lifetime 减去 ticktime。未到期的醒项调用 updateFunc()，睡项不调用。",
+          "evidence_refs": [
+            "RUP-S03"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-UPDATE-001-C04",
+          "kind": "NSF",
+          "statement": "UpdateLooper_PostUpdate 按 owner 读取回调数组并传 fn(inst)。派发中 RemovePostUpdateFn 按函数身份将匹配项置 nil，循环侦测到空位时尝试压缩。组件或实体移除会解除 owner 登记。已进入的循环仍可能持局部数组继续。",
+          "evidence_refs": [
+            "RUP-S07",
+            "RUP-S08",
+            "RUP-S09"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-UPDATE-001-C05",
+          "kind": "NSF",
+          "statement": "浮灯火焰在非专服实例登记 PostUpdate 回调。回调读取父实体 camerafade，存在时把当前 alpha 传给火焰 AnimState。通用 PostUpdate 的 Lua 派发函数没有专服门禁。",
+          "evidence_refs": [
+            "RUP-S01",
+            "RUP-S10",
+            "RUP-S11"
+          ]
+        }
+      ],
+      "api_contracts": [
+        {
+          "symbol": "UpdateLooper:AddPostUpdateFn",
+          "source_file": "scripts/components/updatelooper.lua",
+          "visibility": "Lua method",
+          "parameters": [
+            "fn"
+          ],
+          "returns": "该 Lua 函数无显式返回值",
+          "preconditions": "该实体持有 updatelooper。",
+          "side_effects": "首次需要时登记 owner，按数组追加回调，消费者传入 inst。",
+          "lifecycle": "用相同函数身份移除，组件或实体移除解除该 owner 的登记。",
+          "evidence_refs": [
+            "RUP-S07",
+            "RUP-S08",
+            "RUP-S09"
+          ],
+          "unknowns": [
+            "跨实体相对顺序及同循环注册/移除边界需按具体组合验证。"
+          ]
+        },
+        {
+          "symbol": "EmitterManagerClass:AddEmitter",
+          "source_file": "scripts/emitters.lua",
+          "visibility": "Lua method",
+          "parameters": [
+            "inst",
+            "lifetime",
+            "updateFunc"
+          ],
+          "returns": "该 Lua 函数无显式返回值",
+          "preconditions": "inst.entity 可查询醒睡，updateFunc 供后续调用。",
+          "side_effects": "按醒睡与 lifetime 分桶写入记录，绑定 onremove 清理。",
+          "lifecycle": "唤醒和休眠迁移分桶，到期可移除实体，RemoveEmitter 清对应 owner 的四桶。",
+          "evidence_refs": [
+            "RUP-S02",
+            "RUP-S03",
+            "RUP-S04"
+          ],
+          "unknowns": [
+            "重复登记的兼容性和性能影响未在游戏运行中验证。"
+          ]
+        }
+      ],
+      "mechanism_steps": [
+        {
+          "step": 1,
+          "description": "按使用方的端别登记 owner 与回调。浮灯火焰只在非专服侧登记此回调。",
+          "evidence_refs": [
+            "RUP-S02",
+            "RUP-S08",
+            "RUP-S11"
+          ]
+        },
+        {
+          "step": 2,
+          "description": "全局 PostUpdate 依次派发，不转发 dt。",
+          "evidence_refs": [
+            "RUP-S01",
+            "RUP-S03",
+            "RUP-S09"
+          ]
+        },
+        {
+          "step": 3,
+          "description": "移除 owner 或组件进入各自清理路径。已有局部回调表的派发边界见定义。",
+          "evidence_refs": [
+            "RUP-S02",
+            "RUP-S07",
+            "RUP-S08",
+            "RUP-S09"
+          ]
+        }
+      ],
+      "unknowns": [
+        "Lua 先后关系可由静态确认，和渲染帧时间的对应需要目标客户端记录。",
+        "含空位数组的 Lua 长度边界、跨 owner 次序、重入和异常时的剩余回调没有完整保证。EmitterManager 的暂停与错误界面提前返回发生在管理器内部。"
+      ]
+    },
+    {
+      "id": "EXP-RENDER-MAP-001",
+      "title": "地皮 SetTile 和地皮定义渲染顺序的 Lua 接入点",
+      "aliases": [
+        "Map:SetTile",
+        "onterraform",
+        "ChangeTileRenderOrder",
+        "地皮 mesh",
+        "地皮绘制"
+      ],
+      "engineering_question": "地皮状态更新和定义表的绘制顺序分别在哪进入 Lua 或原生边界？",
+      "knowledge_status": "research",
+      "retrieval_status": "restricted",
+      "coding_status": "hold",
+      "scope": {
+        "source_epoch": "762172",
+        "game_version": "762172",
+        "steam_buildid": "26474873",
+        "observed_date": "2026-11-14",
+        "evidence": "current_local_archive_static_lua",
+        "runtime_verified": false,
+        "environment": "原版 world Map 附加、Terraformer 的运行时改地皮、Map Lua 包装、tilemanager 定义表。",
+        "historical_dependencies": [
+          "EXP-WG-005 的地皮注册和生成读取历史 Scope。",
+          "EXP-FARM-001 已覆盖 farming_manager 的农田格更新。本条补 Map 包装的事件来源、参数和接入边界。"
+        ],
+        "exclusions": [
+          "不覆盖 native 网格构建、局部重建范围、渲染线程和 tile 与 AnimState/VFXEffect 的排序键。"
+        ]
+      },
+      "claims": [
+        {
+          "id": "EXP-RENDER-MAP-001-C01",
+          "kind": "NSF",
+          "statement": "world 的模块加载引入 Map 扩展，实体再挂 AddMap。TERRAFORM Action 从物品取得 Terraformer 调 Terraform。组件按 plow 状态查资格，取旧地皮与格坐标，按 self.turf、undertile、DIRT 的顺序选值，并调用 map:SetTile。",
+          "evidence_refs": [
+            "RMAP-S06",
+            "RMAP-S01",
+            "RMAP-S07",
+            "RMAP-S03",
+            "RMAP-S12"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-MAP-001-C02",
+          "kind": "NSF",
+          "statement": "Map:SetTile 先读取旧值，调用捕获的底层方法，正常返回后在 TheWorld 发 onterraform，携带格坐标 x/y、original_tile 和请求 tile。farming_manager 消费此 payload。Terraformer 随后在工具和可选 doer 上另发不带 payload 的同名事件。",
+          "evidence_refs": [
+            "RMAP-S02",
+            "RMAP-S08",
+            "RMAP-S09",
+            "RMAP-S10"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-MAP-001-C03",
+          "kind": "NSF",
+          "statement": "Mod 环境的 ChangeTileRenderOrder 包装临时放开保护，再调用 tilemanager 重排 GroundTiles.ground 并在正常返回后重置保护。实现先移除源项再插至目标项前或后，依赖源与目标仍可定位。该 Lua 路径操作地皮定义序列。",
+          "evidence_refs": [
+            "RMAP-S04",
+            "RMAP-S05",
+            "RMAP-S11"
+          ]
+        }
+      ],
+      "api_contracts": [
+        {
+          "symbol": "Map:SetTile",
+          "source_file": "scripts/components/map.lua",
+          "visibility": "Lua method",
+          "parameters": [
+            "x",
+            "y",
+            "tile",
+            "..."
+          ],
+          "returns": "无显式返回值。捕获的原方法返回值不向外转发。",
+          "preconditions": "调用运行时世界的 Map，TheWorld 存在，x/y 为格坐标。",
+          "side_effects": "转发 tile 和变参。原调用正常返回后推送世界事件，payload.tile 是请求值。",
+          "lifecycle": "事件在同一次 Lua 调用发出，底层重绘完成时点待核。",
+          "evidence_refs": [
+            "RMAP-S02"
+          ],
+          "unknowns": [
+            "原生网格生成、网络变更消费和画面生效时点未知。"
+          ]
+        },
+        {
+          "symbol": "Terraformer:Terraform",
+          "source_file": "scripts/components/terraformer.lua",
+          "visibility": "Lua component method",
+          "parameters": [
+            "pt",
+            "doer"
+          ],
+          "returns": "资格失败时返回 false，成功路径返回 true。",
+          "preconditions": "持有运行时世界与组件，pt 支持 Get()。",
+          "side_effects": "按资格和目标地皮执行 Map:SetTile，调用自定义回调或 HandleDugGround，非 plow 时还有松土处理。",
+          "lifecycle": "完成后给工具及可选 doer 发同名无数据事件。",
+          "evidence_refs": [
+            "RMAP-S03",
+            "RMAP-S07",
+            "RMAP-S08"
+          ],
+          "unknowns": [
+            "实际受影响的网格重建及客户端视觉时点待核。"
+          ]
+        }
+      ],
+      "mechanism_steps": [
+        {
+          "step": 1,
+          "description": "从逻辑检查取得坐标和本次 tile 值。",
+          "evidence_refs": [
+            "RMAP-S03"
+          ]
+        },
+        {
+          "step": 2,
+          "description": "经 Map Lua 包装调用原方法。正常返回后世界事件附格坐标及原值和请求值，后续工具和操作者同名事件各有自己的发送方。",
+          "evidence_refs": [
+            "RMAP-S02",
+            "RMAP-S08",
+            "RMAP-S09",
+            "RMAP-S10"
+          ]
+        }
+      ],
+      "unknowns": [
+        "原版的网格生成算法及其相对于自定义粒子视觉的 pass 需要额外证据。"
+      ]
+    },
+    {
+      "id": "EXP-RENDER-HUD-001",
+      "title": "RingMeter 把世界点投影到 HUD UIAnim",
+      "aliases": [
+        "RingMeter",
+        "UIAnim",
+        "GetScreenPos",
+        "世界坐标投影 HUD"
+      ],
+      "engineering_question": "希望 HUD 动画跟随一个世界点时，原版如何投影、刷新和清理？",
+      "knowledge_status": "research",
+      "retrieval_status": "restricted",
+      "coding_status": "hold",
+      "scope": {
+        "source_epoch": "762172",
+        "game_version": "762172",
+        "steam_buildid": "26474873",
+        "observed_date": "2026-11-14",
+        "evidence": "current_local_archive_static_lua",
+        "runtime_verified": false,
+        "environment": "原版 PlayerHud 的 RingMeter，覆盖投影的 Lua 调用、控件归属、更新和退场。",
+        "exclusions": [
+          "不覆盖原生投影矩阵、世界和 UI 两个 pass 的合成、HUD 缩放下像素结果或世界遮挡。"
+        ]
+      },
+      "claims": [
+        {
+          "id": "EXP-RENDER-HUD-001-C01",
+          "kind": "NSF",
+          "statement": "PlayerHud 在 popupstats_root 下创建或复用 RingMeter 并传入世界点，再开始计时。控件保存传入的 pos，直接把 TheSim:GetScreenPos 的结果交给继承的 Widget:SetPosition。UIAnim 子节点有自己的 (0, 30) 偏移。",
+          "evidence_refs": [
+            "RHUD-S01",
+            "RHUD-S03",
+            "RHUD-S08"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-HUD-001-C02",
+          "kind": "NSF",
+          "statement": "计时开始时登记前端更新。OnUpdate 在 IsServerPaused 时提前返回，其余更新会重新投影保存的世界点。正常计时达到 duration 只收住进度。退场由 HideRingMeter 触发，淡出或闪烁条件完成后，Kill 停止更新并销毁旧控件。",
+          "evidence_refs": [
+            "RHUD-S01",
+            "RHUD-S02",
+            "RHUD-S03",
+            "RHUD-S07",
+            "RHUD-S09"
+          ]
+        },
+        {
+          "id": "EXP-RENDER-HUD-001-C03",
+          "kind": "NSF",
+          "statement": "原版 action meter 通过 SGwilson 的本地 HUD 调用、以及 player_classified 的 actionmeterdirty（存在父玩家及 HUD 时）进入 Show 或 Hide。传入的是当时玩家位置。Hide 后 HUD 清当前句柄，旧控件可能仍在退场，此时再 Show 可建新实例。",
+          "evidence_refs": [
+            "RHUD-S01",
+            "RHUD-S02",
+            "RHUD-S03",
+            "RHUD-S04",
+            "RHUD-S05",
+            "RHUD-S06",
+            "RHUD-S07"
+          ]
+        }
+      ],
+      "api_contracts": [
+        {
+          "symbol": "RingMeter:SetWorldPosition",
+          "source_file": "scripts/widgets/ringmeter.lua",
+          "visibility": "Lua method",
+          "parameters": [
+            "pos，提供 Get() 的世界点"
+          ],
+          "returns": "无显式返回值",
+          "preconditions": "RingMeter 已构造，TheSim 可投影。",
+          "side_effects": "保存 pos，将投影结果交给自身 SetPosition。",
+          "lifecycle": "保存传入的 pos。后续非暂停 OnUpdate 重新投影它，且调用方可再次给不同的 pos。",
+          "evidence_refs": [
+            "RHUD-S01",
+            "RHUD-S02"
+          ],
+          "unknowns": [
+            "相机后方、屏幕外及不同 HUD 缩放下的结果待验证。"
+          ]
+        }
+      ],
+      "mechanism_steps": [
+        {
+          "step": 1,
+          "description": "从 HUD 所属 popupstats_root 获取或构造 RingMeter。",
+          "evidence_refs": [
+            "RHUD-S03"
+          ]
+        },
+        {
+          "step": 2,
+          "description": "用世界点计算屏幕位置并更新父 Widget，让子 UIAnim 跟随。",
+          "evidence_refs": [
+            "RHUD-S01",
+            "RHUD-S02"
+          ]
+        },
+        {
+          "step": 3,
+          "description": "Hide 选闪烁或淡出后清 HUD 当前句柄。旧控件依自己的更新条件 Kill 并解除前端登记。",
+          "evidence_refs": [
+            "RHUD-S02",
+            "RHUD-S03",
+            "RHUD-S07",
+            "RHUD-S09"
+          ]
+        }
+      ],
+      "unknowns": [
+        "当前证据只覆盖一个世界点的屏幕锚定，投影形状、角度、比例及与世界对象遮挡待验证。"
+      ]
+    }
+  ],
+  "source_references": [
+    {
+      "id": "RUI-S01",
+      "source_file": "scripts/widgets/image.lua",
+      "file_sha256": "d989cecf83734b514631ef7f9bdbd5e751f70cc76ef62d5ebb534c8006971d89",
+      "line_start": 3,
+      "line_end": 15,
+      "range_sha256": "d98ef051ec293c233c9a51d1736bdc7d2f8cf8802e50b42386802b1efaac0c3d",
+      "symbols": [
+        "ImageWidget"
+      ]
+    },
+    {
+      "id": "RUI-S02",
+      "source_file": "scripts/widgets/image.lua",
+      "file_sha256": "d989cecf83734b514631ef7f9bdbd5e751f70cc76ef62d5ebb534c8006971d89",
+      "line_start": 190,
+      "line_end": 199,
+      "range_sha256": "f85f381710661dc70b25d925c2cea36bd44761f94995b299e5451ee41ea3ffc1",
+      "symbols": [
+        "Image:SetEffect",
+        "ImageWidget:SetEffect"
+      ]
+    },
+    {
+      "id": "RUI-S03",
+      "source_file": "scripts/widgets/image.lua",
+      "file_sha256": "d989cecf83734b514631ef7f9bdbd5e751f70cc76ef62d5ebb534c8006971d89",
+      "line_start": 201,
+      "line_end": 215,
+      "range_sha256": "8e1617f57899f3d3bb185653f3438444d0213cd2f3e444a389258c50d15705e2",
+      "symbols": [
+        "Image:SetEffectParams",
+        "Image:SetEffectParams2",
+        "Image:EnableEffectParams",
+        "Image:EnableEffectParams2"
+      ]
+    },
+    {
+      "id": "RVFX-S01",
+      "source_file": "scripts/prefabs/cane_candy_fx.lua",
+      "file_sha256": "d8a1bac0385feee13f4d41bcc2796192db8373fc1f819b219006bfe70f90a843",
+      "line_start": 1,
+      "line_end": 12,
+      "range_sha256": "e74bcbd2377bb3bf80f09e02dd19e875df8c2312ec7ac584217d477c417551b0",
+      "symbols": [
+        "Asset"
+      ]
+    },
+    {
+      "id": "RVFX-S02",
+      "source_file": "scripts/prefabs/cane_candy_fx.lua",
+      "file_sha256": "d8a1bac0385feee13f4d41bcc2796192db8373fc1f819b219006bfe70f90a843",
+      "line_start": 49,
+      "line_end": 66,
+      "range_sha256": "c1bf786175d99b129838861dfca901397929729d0d928e3b2b2091b1c58ccce6",
+      "symbols": [
+        "AddRotatingParticleUV"
+      ]
+    },
+    {
+      "id": "RVFX-S03",
+      "source_file": "scripts/prefabs/cane_candy_fx.lua",
+      "file_sha256": "d8a1bac0385feee13f4d41bcc2796192db8373fc1f819b219006bfe70f90a843",
+      "line_start": 68,
+      "line_end": 102,
+      "range_sha256": "5073de5c20511ae3908a0e8981e487280df772b74b38007ed0c53466bbf2104f",
+      "symbols": [
+        "SetPristine",
+        "IsDedicated",
+        "AddVFXEffect",
+        "SetRenderResources",
+        "SetUVFrameSize"
+      ]
+    },
+    {
+      "id": "RVFX-S04",
+      "source_file": "scripts/prefabs/cane_candy_fx.lua",
+      "file_sha256": "d8a1bac0385feee13f4d41bcc2796192db8373fc1f819b219006bfe70f90a843",
+      "line_start": 106,
+      "line_end": 131,
+      "range_sha256": "f67d70d5526dde873a697db76afc623bd4c4ac4ca018f9241f9999bc51135987",
+      "symbols": [
+        "GetTickTime",
+        "EmitterManager:AddEmitter"
+      ]
+    },
+    {
+      "id": "RUP-S01",
+      "source_file": "scripts/update.lua",
+      "file_sha256": "7b2d7d757a7967258680730849c869fb91e94bc4a7351db554ddda58ff7c74b4",
+      "line_start": 142,
+      "line_end": 156,
+      "range_sha256": "7c8b0db5e05c1817632c08a23facd527db711ad8ef6e79769c73afcf27b4ac5c",
+      "symbols": [
+        "PostUpdate",
+        "EmitterManager:PostUpdate",
+        "UpdateLooper_PostUpdate",
+        "PostPhysicsWallUpdate"
+      ]
+    },
+    {
+      "id": "RUP-S02",
+      "source_file": "scripts/emitters.lua",
+      "file_sha256": "0732943d3b70feb243455cbf32f60c20768f033c43e17bed94b146971a2e4589",
+      "line_start": 16,
+      "line_end": 40,
+      "range_sha256": "1f0086df9f70c94e9e92ed521f92001d79f487e80269795316880c89e0a263a4",
+      "symbols": [
+        "EmitterManagerClass:AddEmitter",
+        "EmitterManagerClass:RemoveEmitter"
+      ]
+    },
+    {
+      "id": "RUP-S03",
+      "source_file": "scripts/emitters.lua",
+      "file_sha256": "0732943d3b70feb243455cbf32f60c20768f033c43e17bed94b146971a2e4589",
+      "line_start": 42,
+      "line_end": 75,
+      "range_sha256": "1d6c05fa93a7c5b80b6afbadd8e6044cf82269608a701d310e1d3be30adf29b2",
+      "symbols": [
+        "EmitterManagerClass:PostUpdate"
+      ]
+    },
+    {
+      "id": "RUP-S04",
+      "source_file": "scripts/emitters.lua",
+      "file_sha256": "0732943d3b70feb243455cbf32f60c20768f033c43e17bed94b146971a2e4589",
+      "line_start": 77,
+      "line_end": 95,
+      "range_sha256": "f356005da76c3e8eef5c81ddba53813e6b0a993a0d69d348de7c1dc47177d97d",
+      "symbols": [
+        "EmitterManagerClass:Hibernate",
+        "EmitterManagerClass:Wake"
+      ]
+    },
+    {
+      "id": "RUP-S05",
+      "source_file": "scripts/mainfunctions.lua",
+      "file_sha256": "53831dfadc029a24a36e0e703c9b3f404ee1a733e1b2e0e22b99abd450642a51",
+      "line_start": 711,
+      "line_end": 720,
+      "range_sha256": "ec791470669090a77545268c17494517a165372daf7934a80ed48e9df06ce845",
+      "symbols": [
+        "EmitterManager:Hibernate"
+      ]
+    },
+    {
+      "id": "RUP-S06",
+      "source_file": "scripts/mainfunctions.lua",
+      "file_sha256": "53831dfadc029a24a36e0e703c9b3f404ee1a733e1b2e0e22b99abd450642a51",
+      "line_start": 745,
+      "line_end": 754,
+      "range_sha256": "6f8f8d4020d865c1f1d965384b6210cf9d73ab5d50be0c10af438026749a6869",
+      "symbols": [
+        "EmitterManager:Wake"
+      ]
+    },
+    {
+      "id": "RUP-S07",
+      "source_file": "scripts/components/updatelooper.lua",
+      "file_sha256": "7c6957c2fc7f4740abd1dee94f82f40124da8ea771dd190a9e94e34a03778ed4",
+      "line_start": 4,
+      "line_end": 22,
+      "range_sha256": "b6fa7064194dec44b0c30abd302149ddcaa041ebc0028699c25d22f34619ba4d",
+      "symbols": [
+        "UpdateLooper:OnRemoveFromEntity",
+        "UpdateLooper:OnRemoveEntity"
+      ]
+    },
+    {
+      "id": "RUP-S08",
+      "source_file": "scripts/components/updatelooper.lua",
+      "file_sha256": "7c6957c2fc7f4740abd1dee94f82f40124da8ea771dd190a9e94e34a03778ed4",
+      "line_start": 120,
+      "line_end": 155,
+      "range_sha256": "e47bae89c51fcce266ae869dd07ea5150816b28437994d52a07c076b1e37690c",
+      "symbols": [
+        "UpdateLooper:AddPostUpdateFn",
+        "UpdateLooper:RemovePostUpdateFn"
+      ]
+    },
+    {
+      "id": "RUP-S09",
+      "source_file": "scripts/components/updatelooper.lua",
+      "file_sha256": "7c6957c2fc7f4740abd1dee94f82f40124da8ea771dd190a9e94e34a03778ed4",
+      "line_start": 157,
+      "line_end": 190,
+      "range_sha256": "10b003a8cfa3712f2b47ce0524334f74c636b9c261af35a042273b736aba3e6e",
+      "symbols": [
+        "UpdateLooper_PostUpdate"
+      ]
+    },
+    {
+      "id": "RMAP-S01",
+      "source_file": "scripts/prefabs/world.lua",
+      "file_sha256": "c5f39346078b6d40b4dde59f6b919dfc0857c85ec639557bb27484cc40bb90d8",
+      "line_start": 443,
+      "line_end": 453,
+      "range_sha256": "ebd3b0a3041d4985a906dad35357bef3a7003dda8e47d5f1d9682f059e237e0d",
+      "symbols": [
+        "AddMap"
+      ]
+    },
+    {
+      "id": "RMAP-S02",
+      "source_file": "scripts/components/map.lua",
+      "file_sha256": "abad90a56cd91613aefad1cf7aab3174eb8a0de75f5c4cdd98cf3d8c16148feb",
+      "line_start": 1,
+      "line_end": 8,
+      "range_sha256": "84089c131f1a1904c5aae0b2a16df515294932b0b69813db63c09f8d86b6c3bb",
+      "symbols": [
+        "Map:SetTile",
+        "onterraform"
+      ]
+    },
+    {
+      "id": "RMAP-S03",
+      "source_file": "scripts/components/terraformer.lua",
+      "file_sha256": "5ebc97583da1f36e8f4ad6d94ae343023642d16a0b9c38232fa31cdeb16c521c",
+      "line_start": 12,
+      "line_end": 32,
+      "range_sha256": "284f5a41b970bfd4dd867d8a9389e97b66b9bc38636e919facf01033b8a04751",
+      "symbols": [
+        "Terraformer:Terraform",
+        "Map:SetTile"
+      ]
+    },
+    {
+      "id": "RMAP-S04",
+      "source_file": "scripts/tilemanager.lua",
+      "file_sha256": "68d319fbbb5c5cf11957750e4080e721a89a19ee263f16ce9b3e88720d1e6142",
+      "line_start": 175,
+      "line_end": 220,
+      "range_sha256": "a7f58a7b8a1271197e96c1a8034dedcce318c2378d56b0d4ae41ed8c5d6c2a43",
+      "symbols": [
+        "ChangeTileRenderOrder"
+      ]
+    },
+    {
+      "id": "RMAP-S05",
+      "source_file": "scripts/tilemanager.lua",
+      "file_sha256": "68d319fbbb5c5cf11957750e4080e721a89a19ee263f16ce9b3e88720d1e6142",
+      "line_start": 62,
+      "line_end": 82,
+      "range_sha256": "9cca6f7a6400f6e17462fbad1732542395ac960b586b1dee8c881005f82acb70",
+      "symbols": [
+        "ChangeRenderOrder"
+      ]
+    },
+    {
+      "id": "RHUD-S01",
+      "source_file": "scripts/widgets/ringmeter.lua",
+      "file_sha256": "7aa1848a8b49041f0c90380d611eb230c8e13cbffe5213e0fb2f7be305e32fa1",
+      "line_start": 6,
+      "line_end": 29,
+      "range_sha256": "a2c8486a1fce0efa427c67a7dc52afacea8b9939f4a57e48e19f4abcf4ae9915",
+      "symbols": [
+        "RingMeter:SetWorldPosition",
+        "RingMeter:StartTimer",
+        "TheSim:GetScreenPos"
+      ]
+    },
+    {
+      "id": "RHUD-S02",
+      "source_file": "scripts/widgets/ringmeter.lua",
+      "file_sha256": "7aa1848a8b49041f0c90380d611eb230c8e13cbffe5213e0fb2f7be305e32fa1",
+      "line_start": 31,
+      "line_end": 83,
+      "range_sha256": "b10110d302a20e09c78b63bdc56ab2704c76a53705545c0c040f0bf482a16f41",
+      "symbols": [
+        "RingMeter:FadeOut",
+        "RingMeter:FlashOut",
+        "RingMeter:OnUpdate"
+      ]
+    },
+    {
+      "id": "RHUD-S03",
+      "source_file": "scripts/screens/playerhud.lua",
+      "file_sha256": "89efec8385b91e49f7b86048d3d349a51ceae9044acab3e3995ec7825a2128ff",
+      "line_start": 1769,
+      "line_end": 1786,
+      "range_sha256": "25e5dc0ec773311190f3da9a7538270c442f7cc7369e33f6e315ad8cc3ce787f",
+      "symbols": [
+        "PlayerHud:ShowRingMeter",
+        "PlayerHud:HideRingMeter"
+      ]
+    },
+    {
+      "id": "RUI-S04",
+      "source_file": "scripts/widgets/quagmire_notificationwidget.lua",
+      "file_sha256": "25d5aeb4ed33c14365009e5c88b1f2deb93547526cb2bda90f78a17b843d7f27",
+      "line_start": 105,
+      "line_end": 109,
+      "range_sha256": "53e621e5345ae2cd62bb29de3ab0890efce58a25c364c33541fdef4666d1d351",
+      "symbols": [
+        "Image:SetEffect"
+      ]
+    },
+    {
+      "id": "RUI-S05",
+      "source_file": "scripts/screens/playerhud.lua",
+      "file_sha256": "89efec8385b91e49f7b86048d3d349a51ceae9044acab3e3995ec7825a2128ff",
+      "line_start": 162,
+      "line_end": 173,
+      "range_sha256": "205a6e051eb5bc1aa05f417a4bbd708c10a5221a32162388909bbe75be626f68",
+      "symbols": [
+        "Image:EnableEffectParams2"
+      ]
+    },
+    {
+      "id": "RUI-S06",
+      "source_file": "scripts/widgets/moonstormover.lua",
+      "file_sha256": "2f260140095f45dbb3f9d3d0e61fd46a7ec540eda57283b2f3b900fa91d778fc",
+      "line_start": 293,
+      "line_end": 309,
+      "range_sha256": "5696d7f58d946567dc68980ff7e0ad444740d47998be6a1c8466395e676d4ebb",
+      "symbols": [
+        "MoonstormOver:UpdateAllShaderUniforms",
+        "Image:SetEffectParams",
+        "Image:SetEffectParams2"
+      ]
+    },
+    {
+      "id": "RUI-S07",
+      "source_file": "scripts/widgets/widget.lua",
+      "file_sha256": "6e2206ab42c04a1a1f0978f3347bcd3a02acd1a4306da73210662d9a8444b9f5",
+      "line_start": 325,
+      "line_end": 334,
+      "range_sha256": "fb43c12ca997c66e043c52e9f758621f85993a54e90833666a4a6bc2057eeaf7",
+      "symbols": [
+        "Widget:Kill"
+      ]
+    },
+    {
+      "id": "RVFX-S05",
+      "source_file": "scripts/prefabs/skinprefabs.lua",
+      "file_sha256": "895aa2886889bb84722df2fa680dce9a6b09cdebbe0b6c4af92391277efe151d",
+      "line_start": 2915,
+      "line_end": 2927,
+      "range_sha256": "f7ac3cfd96dca931f492247d4fc5e8ce2959f2b18fcb8a9002453b9640d663fc",
+      "symbols": [
+        "cane_candycane",
+        "cane_init_fn"
+      ]
+    },
+    {
+      "id": "RVFX-S06",
+      "source_file": "scripts/prefabs/skinprefabs.lua",
+      "file_sha256": "895aa2886889bb84722df2fa680dce9a6b09cdebbe0b6c4af92391277efe151d",
+      "line_start": 8854,
+      "line_end": 8865,
+      "range_sha256": "c1e47079c6588b28747a293e91bc93661a1f42f8433a5e5576bb621dbcb5dbfa",
+      "symbols": [
+        "orangestaff_candycane",
+        "orangestaff_init_fn"
+      ]
+    },
+    {
+      "id": "RVFX-S07",
+      "source_file": "scripts/prefabskin.lua",
+      "file_sha256": "85a087c26910fa718e5b4384ea35660780d171ee3fa7d831c12e8aa8f09861e1",
+      "line_start": 3163,
+      "line_end": 3209,
+      "range_sha256": "9fc95a5e09010f22ea8d2b73945f46e0bdbdb1286f110d5fa3033cacf3bb9970",
+      "symbols": [
+        "cane_equipped",
+        "cane_unequipped",
+        "cane_init_fn"
+      ]
+    },
+    {
+      "id": "RVFX-S08",
+      "source_file": "scripts/prefabskin.lua",
+      "file_sha256": "85a087c26910fa718e5b4384ea35660780d171ee3fa7d831c12e8aa8f09861e1",
+      "line_start": 3308,
+      "line_end": 3332,
+      "range_sha256": "186a4ef95a67afd89bc1eb8c50872f26254081b25ecb1b7c1798c0d685918980",
+      "symbols": [
+        "orangestaff_init_fn",
+        "cane_equipped"
+      ]
+    },
+    {
+      "id": "RVFX-S09",
+      "source_file": "scripts/prefabskin.lua",
+      "file_sha256": "85a087c26910fa718e5b4384ea35660780d171ee3fa7d831c12e8aa8f09861e1",
+      "line_start": 4094,
+      "line_end": 4096,
+      "range_sha256": "f018871d918056700c0dd411b722e5e4fda8f1e469231ac15ff12ca0f6233340",
+      "symbols": [
+        "SKIN_FX_PREFAB"
+      ]
+    },
+    {
+      "id": "RVFX-S10",
+      "source_file": "scripts/emitters.lua",
+      "file_sha256": "0732943d3b70feb243455cbf32f60c20768f033c43e17bed94b146971a2e4589",
+      "line_start": 16,
+      "line_end": 40,
+      "range_sha256": "1f0086df9f70c94e9e92ed521f92001d79f487e80269795316880c89e0a263a4",
+      "symbols": [
+        "EmitterManagerClass:AddEmitter",
+        "EmitterManagerClass:RemoveEmitter"
+      ]
+    },
+    {
+      "id": "RVFX-S11",
+      "source_file": "scripts/prefabs/lighterfire.lua",
+      "file_sha256": "cbc5afef303754f865bad516eb3714f761e07146b4c4ced264e5a6811688e9ed",
+      "line_start": 49,
+      "line_end": 68,
+      "range_sha256": "bc7c321de58df777ad9caf700e33cfa058588d91dd68810efc6b24bf62a75b21",
+      "symbols": [
+        "AddParticleUV"
+      ]
+    },
+    {
+      "id": "RUP-S10",
+      "source_file": "scripts/prefabs/floatinglanternfire.lua",
+      "file_sha256": "f9faa943ac19f2579b50ebf0d5bb3295522874c8ad5675b1f46f3f9dccc1a8fe",
+      "line_start": 26,
+      "line_end": 31,
+      "range_sha256": "da9d4bf16e01d7b6402a1b4e0b8d067289d7d294339215939144b9c22ba2004d",
+      "symbols": [
+        "OnPostUpdate",
+        "OverrideMultColour"
+      ]
+    },
+    {
+      "id": "RUP-S11",
+      "source_file": "scripts/prefabs/floatinglanternfire.lua",
+      "file_sha256": "f9faa943ac19f2579b50ebf0d5bb3295522874c8ad5675b1f46f3f9dccc1a8fe",
+      "line_start": 44,
+      "line_end": 60,
+      "range_sha256": "6b060162830966c4b8b01699cdf931c2e7427bf69e5bfc3135fc13022984668c",
+      "symbols": [
+        "UpdateLooper:AddPostUpdateFn",
+        "TheNet:IsDedicated"
+      ]
+    },
+    {
+      "id": "RMAP-S06",
+      "source_file": "scripts/prefabs/world.lua",
+      "file_sha256": "c5f39346078b6d40b4dde59f6b919dfc0857c85ec639557bb27484cc40bb90d8",
+      "line_start": 1,
+      "line_end": 5,
+      "range_sha256": "6cacad8930bdfe50488b0acb4c402ed181c90f2f2433da39bdb27c74ee0d6715",
+      "symbols": [
+        "Map"
+      ]
+    },
+    {
+      "id": "RMAP-S07",
+      "source_file": "scripts/actions.lua",
+      "file_sha256": "7b9b881134d810644e57d295bd3e268c0eb1dcc5ec664fb15fa7a14514e98a40",
+      "line_start": 2873,
+      "line_end": 2877,
+      "range_sha256": "fa3d9e6120ee314de2ddf2fc4d2c8e4d25430f69600d8118a5ee7c8a184959ce",
+      "symbols": [
+        "ACTIONS.TERRAFORM.fn",
+        "Terraformer:Terraform"
+      ]
+    },
+    {
+      "id": "RMAP-S08",
+      "source_file": "scripts/components/terraformer.lua",
+      "file_sha256": "5ebc97583da1f36e8f4ad6d94ae343023642d16a0b9c38232fa31cdeb16c521c",
+      "line_start": 28,
+      "line_end": 48,
+      "range_sha256": "3c8e568f6e43f3486ad4f1489a16f333094291ebbf35eed02fc842a1c07f3edf",
+      "symbols": [
+        "onterraform",
+        "Terraformer:Terraform"
+      ]
+    },
+    {
+      "id": "RMAP-S09",
+      "source_file": "scripts/components/farming_manager.lua",
+      "file_sha256": "d3789f4f72ca886e09f74e302b3850d7f16cd8a8da791aedd79a19a5591e8832",
+      "line_start": 144,
+      "line_end": 171,
+      "range_sha256": "52137e9614a63f2a7b99228b34d71cfd176400ea7aab45bdbbc70ef2e120ea2f",
+      "symbols": [
+        "OnTerraform"
+      ]
+    },
+    {
+      "id": "RMAP-S10",
+      "source_file": "scripts/components/farming_manager.lua",
+      "file_sha256": "d3789f4f72ca886e09f74e302b3850d7f16cd8a8da791aedd79a19a5591e8832",
+      "line_start": 609,
+      "line_end": 613,
+      "range_sha256": "6cb06eec86f74baf5c0d0056fa5ac78b51e52406863a9655b8d820d98b08b84f",
+      "symbols": [
+        "OnTerraform"
+      ]
+    },
+    {
+      "id": "RMAP-S11",
+      "source_file": "scripts/modutil.lua",
+      "file_sha256": "997fbec6558ae705671d8c7005a004d80fc19e1c3427224af0701fb8970cb8af",
+      "line_start": 378,
+      "line_end": 383,
+      "range_sha256": "552b8a1c2cb3c9b5dea89e9e7b19590024579c08220b06522cd66ec78d722872",
+      "symbols": [
+        "ChangeTileRenderOrder"
+      ]
+    },
+    {
+      "id": "RMAP-S12",
+      "source_file": "scripts/prefabs/pitchfork.lua",
+      "file_sha256": "794fbf48d077cf40349d3c8945acd42c3c3a4cb09a9de4b223920421b86a9f91",
+      "line_start": 71,
+      "line_end": 85,
+      "range_sha256": "b62be423994190082985d32f0f0527ecc9f7e0a3d5381c7314e2406c6ee102c6",
+      "symbols": [
+        "Terraformer"
+      ]
+    },
+    {
+      "id": "RHUD-S04",
+      "source_file": "scripts/stategraphs/SGwilson.lua",
+      "file_sha256": "c23878143e21a65345d0e4a40549d99a6c0f82c445d4981ef8c3060beeb473ed",
+      "line_start": 410,
+      "line_end": 433,
+      "range_sha256": "a25c4c7b446b2bfa1fb3cdca551482476d7a5f18f58dbc362444754b1201cdc6",
+      "symbols": [
+        "StartActionMeter",
+        "StopActionMeter"
+      ]
+    },
+    {
+      "id": "RHUD-S05",
+      "source_file": "scripts/prefabs/player_classified.lua",
+      "file_sha256": "d03a01967c344767309685e99b2932f0c6138acab2194e7ac57e5710fea58361",
+      "line_start": 824,
+      "line_end": 832,
+      "range_sha256": "472cb2a60ae29f969f94a49b51f704a2901d85fbf41850f0335329cd88c6f8fc",
+      "symbols": [
+        "OnActionMeterDirty",
+        "PlayerHud:ShowRingMeter",
+        "PlayerHud:HideRingMeter"
+      ]
+    },
+    {
+      "id": "RHUD-S06",
+      "source_file": "scripts/prefabs/player_classified.lua",
+      "file_sha256": "d03a01967c344767309685e99b2932f0c6138acab2194e7ac57e5710fea58361",
+      "line_start": 1224,
+      "line_end": 1229,
+      "range_sha256": "2af1175326b1af261948b93a3ebfc35de1fb1a978f3b94498d7023714467dd6b",
+      "symbols": [
+        "actionmeterdirty",
+        "OnActionMeterDirty"
+      ]
+    },
+    {
+      "id": "RHUD-S07",
+      "source_file": "scripts/widgets/widget.lua",
+      "file_sha256": "6e2206ab42c04a1a1f0978f3347bcd3a02acd1a4306da73210662d9a8444b9f5",
+      "line_start": 325,
+      "line_end": 334,
+      "range_sha256": "fb43c12ca997c66e043c52e9f758621f85993a54e90833666a4a6bc2057eeaf7",
+      "symbols": [
+        "Widget:Kill"
+      ]
+    },
+    {
+      "id": "RHUD-S08",
+      "source_file": "scripts/widgets/widget.lua",
+      "file_sha256": "6e2206ab42c04a1a1f0978f3347bcd3a02acd1a4306da73210662d9a8444b9f5",
+      "line_start": 362,
+      "line_end": 371,
+      "range_sha256": "db2f4dfdfe700b2fbed111d3dd3efd8a7754023f3185d6bf9318be6b17d1bcda",
+      "symbols": [
+        "Widget:SetPosition"
+      ]
+    },
+    {
+      "id": "RHUD-S09",
+      "source_file": "scripts/widgets/widget.lua",
+      "file_sha256": "6e2206ab42c04a1a1f0978f3347bcd3a02acd1a4306da73210662d9a8444b9f5",
+      "line_start": 485,
+      "line_end": 491,
+      "range_sha256": "f3394f811d06d6c34c44dfe354202db66b880ac6d6b0906e3636c46edbf809d1",
+      "symbols": [
+        "Widget:StartUpdating",
+        "Widget:StopUpdating"
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "query": "Image:SetEffect SetEffectParams UI 自定义着色器",
+      "expected_entry_ids": [
+        "EXP-RENDER-UI-001"
+      ],
+      "purpose": "定位原版 UI 图片的包装和四分量入口。"
+    },
+    {
+      "query": "AddRotatingParticleUV UV 偏移 糖果手杖 SetUVFrameSize",
+      "expected_entry_ids": [
+        "EXP-RENDER-VFX-001"
+      ],
+      "purpose": "区分粒子角度、寿命和逐次 UV 偏移。"
+    },
+    {
+      "query": "PostUpdate EmitterManager updatelooper 入参与移除",
+      "expected_entry_ids": [
+        "EXP-RENDER-UPDATE-001"
+      ],
+      "purpose": "定位发射回调和实体 PostUpdate 的实际调度。"
+    },
+    {
+      "query": "Map:SetTile onterraform ChangeTileRenderOrder 地皮 网格",
+      "expected_entry_ids": [
+        "EXP-RENDER-MAP-001"
+      ],
+      "purpose": "定位地皮状态变化与定义顺序。"
+    },
+    {
+      "query": "RingMeter TheSim:GetScreenPos 世界坐标转 HUD UIAnim",
+      "expected_entry_ids": [
+        "EXP-RENDER-HUD-001"
+      ],
+      "purpose": "定位原版的世界点投影和 UIAnim 控件退场。"
+    }
+  ],
+  "limitations": [
+    "原版 Lua 定位绑定 762172 的 scripts.zip。2026-11-24 独立审阅另核对 763928，保留原始证据版本；研究状态为 research / restricted / hold。",
+    "Workshop、shaders.zip 和真实图形运行属于独立证据源，见研究目录各专题。该格式的引用仅绑定原版 scripts/ 成员。",
+    "编译复现不证明目标客户端加载、渲染器排序、native 参数映射或跨端行为。"
+  ]
+}

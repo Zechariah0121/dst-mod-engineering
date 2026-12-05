@@ -51,6 +51,10 @@
 
 组件动作收集 → BufferedAction → 角色 ActionHandler → SG 状态 → 客户端 `PerformPreviewBufferedAction`/服务器 `PerformBufferedAction` → Action.fn → 组件业务。逐段查源，不只改菜单或 Action.fn。
 
+**鼠标拿着东西，右键点不了。** 先对上物品 prefab 和栏位。鼠标拖起的物品从 `GetActiveItem()` 读，角色手部装备从 `GetEquippedItem(EQUIPSLOTS.HANDS)` 读。普通世界右键时，活动物品指空地走 `POINT`，指可选中的普通生物走 `USEITEM`。活动格空时，右键普通实体才检查手部装备的 `EQUIPPED`。用同一物品分别点近处可用空地和普通生物，每次先确认物品仍在原栏位，没选中最终右键动作时游戏可能把活动物品退回。依次看客机的最终右键、权威端重建和执行，进入业务回调后再查持有、落点、距离与扣件。普通 `USEITEM` 的动作带 `target`，`GetActionPoint()` 可以是 nil。作者可以选择在执行时读有效目标的当前位置，也可以指定点击时的固定坐标，后者要让输入保留该点并在服务端验证。特殊平台、容器和动作覆盖看原版选择器对应分支。见 763928 的 `scripts/components/playeractionpicker.lua:84–101,417–437,558–579`、`scripts/components/playercontroller.lua:5008–5030,5092–5123`、`scripts/bufferedaction.lua:90–101`。
+
+当 `GetRightClickActions()` 有候选但屏幕右键没动作，先看 `DoGetMouseActions()` 最终返回的左右两项。763928 各取首项，同一个 Action 且 `invobject` 相同（等于 `doer` 时按 nil 处理）就清掉右键，也不会改选右侧第二项。原版熄灭的鸦年华灯因此走左键 `ACTIVATE`，专服夹具验证了选择和亮灯。自写建筑若复用 `activatable` 并指定右键，在主模拟创建组件后设 `inst.components.activatable.forcerightclickaction = true`。自定义交互可让自己的 `SCENE` collector 仅在 `right` 为真且目标合格时加入动作。四个自写灯样例均在真实非房主客机经原版右键控制完成专服结算，夹具投递 `CONTROL_SECONDARY`，三份使用 `ACTIVATE`，一份使用自定义 `SCENE`。见 `scripts/components/playeractionpicker.lua:558–579`、`scripts/componentactions.lua:140–156` 与 `scripts/components/activatable.lua:13–14, 21–36`。
+
 客户端用 tag、Replica、公共组件决定显示/预测；服务端在真正执行帧检查目标、距离、资源、冷却和持有关系并结算一次。进入预测状态前不能清空仍需发往服务器的 buffered action。主机同进程能执行不代表远端路径已走通。
 
 `busy` 是供调用者查询的状态标签，不是不可被打断的绝对屏障。SG 事件、死亡、取消、强制切状态都可能中断；`onexit` 只能撤销本状态拥有的物理、控制、模型、音效和临时 tag，不能把刚恢复的人形又改回旧 Boss build。
@@ -86,3 +90,9 @@ upvalue 是函数捕获的词法局部变量，可能是数据而不只是函数
 Lua 契约测试可验证调用顺序、清理和 preview 回调次数；不能证明实际传输或动画。发布前按改动覆盖主机/远端、预测开关、重连/幽灵进入、鼠标/手柄、窗口与 HUD scale、目标在动画中被删、服务器拒绝和重复打开关闭。
 
 相关工程案例：[父控件输入转发与 InventoryBar 重建案例](lulu-entry-ui-network.md)，按其中的项目条件与验证范围使用。
+
+原始按键和映射控制可以同时响应。U 对应私聊、P 对应服务器暂停的真实客机案例，以及只在当前界面消费控制的条件，见[按键与原版界面](shared-state-and-feedback.md#玩家一按为什么游戏自己的界面也响应)。
+
+## 拿着东西右键箱子没反应，左键能存入
+
+先在非房主客机上确认鼠标活动格 `player.replica.inventory:GetActiveItem()` 里的物品、指针命中的世界实体或 HUD、可见性和瞄准状态。拿着羽毛笔点关闭的木箱时，普通世界点击从活动物品收集 `USEITEM`。右键选择器发现 `picker.containers[target]` 已登记时先走容器分支，可写容器取 `SCENE`，只读容器给空表。检查自定义动作去哪了，点击前在同一客机帧记录活动物品的 `CollectActions` 原始候选（普通左键传 `nil`，右键传 `true`），再看 `GetLeftClickActions`、`GetRightClickActions` 排序过滤后的左右首项及各自 `invobject`，最后对照无参 `DoGetMouseActions()` 和控制器缓存。765779 的非房主客机诊断由夹具提供指针和木箱命中，左侧首项和右侧首项都是同一支笔的 `STORE:0`，同为优先级 0 的自定义动作排在右侧第二。原版清掉重复的右键首项，没有改选下一项。这次实机采样的左键 `STORE` 只读到候选，按键阶段只发了右键。若复现同类竞争，可让自定义动作只在指定物品、箱子和右键条件下入选，再为它设置足以胜出的优先级。用普通点击分别验证右键触发并在服务端结算、左键仍能把物品存入箱子。排序只比较优先级，同值没有显式次序。见 `scripts/componentactions.lua:1364–1393`、`scripts/components/playeractionpicker.lua:78–106,142–148,309–343,417–435,498–579`、`scripts/components/playercontroller.lua:5324–5330`。

@@ -1,8 +1,11 @@
 """Bounded stdio MCP adapter (legacy initialize protocol family). No listening port."""
 import json
 import sys
+from functools import cached_property
+from pathlib import Path
 from . import __version__
 from .config import KBError
+from .release_identity import release_identity
 from .service import Service,MODE_TYPES,FILTERS
 from .native_mechanism import IDENTITY_KINDS
 from .source_epoch_runtime import resolve_epoch, bind_epoch
@@ -69,27 +72,36 @@ def check_arguments(spec,args):
 class Server:
     tools=TOOLS
     instructions=INSTRUCTIONS
-    def __init__(self,config=None,public_default=True):
+    def __init__(self,config=None,public_default=True,*,package_root=None):
         self.config=config;self.service=None;self.services={};self.initialized=False
         self.public_reader=None
+        self.package_root = Path(package_root).resolve() if package_root is not None else Path(__file__).resolve().parents[2]
         self.public_default=public_default and type(self) is Server
         if self.public_default:
             from .public_reader import TOOLS as public_tools, INSTRUCTIONS as public_instructions
             self.tools=public_tools
             self.instructions=public_instructions
+
+    @cached_property
+    def package_identity(self):
+        return release_identity(self.package_root)
+
     def call(self,name,args):
+        evidence_request = (name == 'get_entry' and isinstance(args, dict) and args.get('view') == 'evidence')
         legacy_request=(isinstance(args,dict) and (args.get('projection')=='coding' or args.get('mode')=='coding' or 'source_epoch' in args)
                         or name in ('resolve_evidence','validate_kb','get_klei_facts','get_tests','get_related'))
-        if self.public_default and not legacy_request:
+        use_public = self.config is None if evidence_request else not legacy_request
+        if self.public_default and use_public:
             if self.public_reader is None:
-                from pathlib import Path
                 from .public_reader import PublicReader
-                self.public_reader=PublicReader(Path(__file__).resolve().parents[2])
+                self.public_reader=PublicReader(self.package_root)
             return self.public_reader.call(name,args)
         spec=next((x for x in self.tools if x['name']==name),None)
         if spec is None:raise KBError('INVALID_TOOL','Unknown tool '+str(name))
         check_arguments(spec,args)
         arguments=dict(args)
+        if evidence_request:
+            arguments.setdefault('projection', 'reviewer')
         context=resolve_epoch(self.config,arguments.pop('source_epoch',None))
         key=context.cache_key if context is not None else 'legacy-unbound'
         if key not in self.services:
@@ -102,10 +114,8 @@ class Server:
         with bind_epoch(context):
             if context is not None:context.assert_current()
             result=getattr(service,name)(**arguments)
-        # Preserve the established omitted-view get_entry payload, notably N001's exact ten fields.
-        # Research lookup already charges the complete environment. Re-attaching
-        # it after a budget withhold would exceed the caller's byte limit.
-        if context is not None and isinstance(result,dict) and not (
+        # 保持省略 view 的旧正文结构。证据视图和研究 API 已按自身预算处理来源环境。
+        if context is not None and isinstance(result,dict) and not (evidence_request or
                 name=='get_entry' and ('view' not in arguments or arguments.get('purpose')=='review') or
                 name=='lookup_api' and arguments.get('family') in ('native_mechanism','all')):
             result={**result,'source_environment':context.metadata()}
@@ -122,13 +132,18 @@ class Server:
             requested=params.get('protocolVersion')
             version=requested if requested in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-06-18'
             return base|{'result':{'protocolVersion':version,'capabilities':{'tools':{'listChanged':False}},
-                'serverInfo':{'name':'dst-kb','version':__version__},'instructions':self.instructions}}
+                'serverInfo':{'name':'dst-kb','version':__version__} | self.package_identity,
+                'instructions':self.instructions}}
         if method=='ping':return base|{'result':{}}
         if method not in ['tools/list','tools/call']:return base|{'error':{'code':-32601,'message':'Method not found; this server uses initialize negotiation'}}
         if not self.initialized:return base|{'error':{'code':-32000,'message':'Initialize first'}}
         if method=='tools/list':return base|{'result':{'tools':self.tools}}
         try:
-            result=self.call(params.get('name'),params.get('arguments',{}))
+            name = params.get('name')
+            result = self.call(name, params.get('arguments', {}))
+            # 目录导航无正文预算，现有 MCP 客户端可直接用它核对连接的发行清单。
+            if name == 'search_catalog':
+                result = result | self.package_identity
             return base|{'result':{'content':[{'type':'text','text':json.dumps(result,ensure_ascii=False)}],'structuredContent':result,'isError':False}}
         except KBError as exc:
             data={'error':{'code':exc.code,'message':str(exc)},'kb_available':False if exc.code not in ['INVALID_ARGUMENT','INVALID_ID','INVALID_TOOL'] else True,

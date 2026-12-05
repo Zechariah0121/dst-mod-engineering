@@ -13,7 +13,7 @@ from .source_epoch_runtime import resolve_epoch, bind_epoch, epoch_bound, epoch_
 from .validation import signature,validate,RELATIONS
 from . import native,nativecore,native_mechanism
 from .retrieval_v2 import Ranker, record_family, VERSION as RETRIEVAL_VERSION
-from . import projection_v2
+from . import projection_v2, review_reader
 from . import facet_contracts, source_identity
 from .delivery_wire import project_l1_card
 from .source_identity import clear_identity_cache
@@ -418,12 +418,17 @@ class Service:
 
     @epoch_bound
     @analyzed_request
-    def get_entry(self,id,projection='coding',view=None,pointer='',max_bytes=24000,purpose=None,cursor=''):
+    def get_entry(self,id,projection='coding',view=None,pointer='',max_bytes=None,purpose=None,cursor=''):
         self.ready()
         native.projection(projection)
         if purpose is not None and purpose!='review':raise KBError('INVALID_ARGUMENT','Unknown entry purpose')
+        if purpose=='review' and projection!='reviewer':
+            raise KBError('ADMISSION_DENIED','Whole-object review requires explicit projection=reviewer')
+        if view=='evidence':
+            review_reader.validate_evidence_selection(pointer,cursor)
+            return self._entry_evidence(id,projection,64000 if max_bytes is None else max_bytes)
+        if max_bytes is None:max_bytes=24000
         if purpose=='review':
-            if projection!='reviewer':raise KBError('ADMISSION_DENIED','Whole-object review requires explicit projection=reviewer')
             return self._review_entry(id,pointer,cursor,max_bytes)
         if cursor:raise KBError('INVALID_ARGUMENT','cursor requires purpose=review')
         if view is not None and view not in ('decision','reviewer','evidence'):raise KBError('INVALID_ARGUMENT','Unknown view')
@@ -468,8 +473,54 @@ class Service:
         return {'kb_version':self.db.execute('SELECT value FROM meta WHERE key=?',('kb_version',)).fetchone()[0],
             'entry':e,'source_registry':sources,'correction_warnings':warnings}
 
+    def _entry_evidence(self, identifier, projection, maximum):
+        if type(maximum) is not int or not 1000 <= maximum <= 64000:
+            raise KBError('INVALID_ARGUMENT', 'max_bytes must be 1000..64000')
+        mechanism = self._mechanisms().get(identifier)
+        if mechanism is None:
+            row = self.db.execute('SELECT json FROM entries WHERE id=?', (identifier,)).fetchone()
+            if row is None:
+                raise KBError('INVALID_ID', 'Unknown knowledge ' + identifier)
+            governance = self._governance([identifier])
+        else:
+            governance = {'governance': {identifier: native_mechanism.STATES}}
+        base = {'projection': projection, 'view': 'evidence'}
+        if not self._native_allowed(identifier, projection):
+            reason = ('restricted_research_requires_explicit_reviewer' if mechanism is not None
+                      else 'gate_a_or_role_admission')
+            return base | {'id': identifier, 'entry': None, 'withheld': True, 'reason': reason,
+                           **governance}
+        if mechanism is None:
+            record = json.loads(row[0])
+            entry = self._view_v2(record, record_family(record), 'evidence', projection=projection)
+        else:
+            entry = native_mechanism.envelope(mechanism)
+            for key in ('value', 'pointer', 'requested_pointer'):
+                entry.pop(key)
+            # 编号沿用单条证据读取的登记顺序。
+            references = entry.pop('source_references')
+            entry['references'] = [reference | {'reference_index': index}
+                                   for index, reference in enumerate(references)]
+            entry['reference_count'] = len(references)
+            entry['resolution'] = epoch_arguments({
+                'evidence_expanded': False, 'selected_only': True, 'tool': 'resolve_evidence',
+                'id': identifier, 'projection': projection, 'reference_index': 0,
+                'subpointer': '', 'max_bytes': 24000})
+        payload = base | {'entry': entry} | governance
+        if self.epoch_context is not None:
+            payload['source_environment'] = self.epoch_context.metadata()
+        required = review_reader.size(payload)
+        if required <= maximum:
+            return payload
+        retry = None
+        if required <= 64000:
+            retry = {'tool': 'get_entry', 'arguments': epoch_arguments({
+                'id': identifier, **base, 'max_bytes': 64000})}
+        return base | {'id': identifier, 'entry': None, 'withheld': True,
+                       'withheld_reason': 'EVIDENCE_MANIFEST_EXCEEDS_BUDGET',
+                       'required_payload_bytes': required, 'retry': retry}
+
     def _review_entry(self,id,pointer,cursor,maximum):
-        from . import review_reader
         mechanism=self._mechanisms().get(id)
         if mechanism is not None:
             # Reuse the research envelope, including all local evidence and

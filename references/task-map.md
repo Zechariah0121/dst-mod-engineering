@@ -2,7 +2,7 @@
 
 先选当前要交付的功能，再读对应指南和少量登记记录。跨组件问题继续沿“输入 → 权威状态 → 消费 → 退出与恢复”补齐关键合同，具体读取方法见[复杂任务读取](complex-task-reading.md)。
 
-本地图基于当前 [CATALOG](../knowledge/CATALOG.json) 的302条记录整理，覆盖64条基础、13条 Native AI、110条 Native Core和115条机制研究。机制族424项 API 合同按登记记录的 `api_contracts` 计数；功能完成度与源码覆盖率尚无统一分母。每项列出的ID用于定向补读，可从[文件与命令入口](../docs/knowledge-integration.md)定位正文。未列出的主题可继续查目录，零命中时再核对目标源码。
+本地图基于当前 [CATALOG](../knowledge/CATALOG.json) 的310条记录整理，覆盖64条基础、13条 Native AI、110条 Native Core和123条机制研究。机制族438项 API 合同按登记记录的 `api_contracts` 计数；功能完成度与源码覆盖率尚无统一分母。每项列出的ID用于定向补读，可从[文件与命令入口](../docs/knowledge-integration.md)定位正文。未列出的主题可继续查目录，零命中时再核对目标源码。
 
 默认 MCP 可直接使用 `get_entry(id=...)`，或先用 `lookup_api(symbol=...)` 再执行 `results[].followup`。命令行为 `run_kb.py review ID` / `run_kb.py review --api "符号"`，默认读取公共知识，无需准备来源。超预算时原样执行 `continuation`，也可按实际返回的 pointer 直接选对象。显式来源环境及证据展开按各自的来源校验要求执行。完整对象交付、来源核验、Coding 准入和游戏验证各按响应状态判断。
 
@@ -51,6 +51,12 @@ Native AI Coding 每任务最多五条并使用十字段投影。下列 Core 记
 - 普通固定物种计数、具名猎犬/兔/猪/蜂巢消费者已有局部链。原生寻路、混合稀有池、全部物种分支和巢内逐个体状态恢复仍需定向核查。
 - 项目需确定种群容量、个体身份、转家/回巢政策和行为优先级。下一步追目标Brain与SG消费者，再验丢失目标、拥堵逃跑、入巢、孩子死亡、家被移除、sleep/wake与读档补员。
 
+## 人物延迟补偿与技能性能
+
+- 自定义人物的冲刺、受击、变身或移动回弹，先读[人物延迟补偿](player-prediction-stategraphs.md)。按需补 `NC-N003-INT-04` / `NC-N003-INT-05` 的标签和退出、`NC-N003-INT-08` 的预测开关、`EXP-MOVE-001` / `EXP-MOVE-002` 的移速消费。
+- 技能有常驻任务、每帧扫描、库存派生重算或客户端特效时，读[人物技能更新频率](player-skill-update-budget.md)，按实际受益者、执行端和可接受的刷新间隔选择实现。
+- 按[远端验收案例](../docs/player-latency-acceptance.md)对照预测开关，分别记录本机表现、权威结算、旁观者可见状态及退出后的活动任务。
+
 ## 角色形态、技能树与Boss阶段
 
 - 同实体两态生物先读[普通猪人阶段链](chain-creature-stage.md)，角色与其他SG见[角色与StateGraph](characters-brains-stategraphs.md)，美术切换见[角色与装备美术](character-and-equipment-art.md)。
@@ -69,6 +75,7 @@ Native AI Coding 每任务最多五条并使用十字段投影。下列 Core 记
 
 - `EXP-CHAIN-SKILL-HUD-001` 定位背包动作、服务器扣费和 owner 定向复制的依据。[资源与 HUD 链](chain-skill-resource-hud.md)包含可运行示例、界面重建与客户端验收步骤。
 - 输入与HUD从[Screen与控件](ui-screen-input.md)进入，资产接线读[动画资源](assets-animation.md)，声音/粒子读[音效与粒子](audio-particles.md)。
+- UI 图像参数没有变化、每颗粒子要选不同图集帧、透明瀑布挡住后景时，按具名材质和绘制入口选择对照。[三组着色器案例](../docs/shader-client-cases.md)
 - 已有 `EXP-UI-001` / `EXP-UI-002` / `EXP-UI-003` 的Screen栈、control消费与Controls重建，`AI-N001-10` 的分层视图，以及 `EXP-PRES-001` / `EXP-PRES-002` / `EXP-PRES-003` 的具名动画、声音和FX退出样本。
 - 本地控件静态合同与少量具名FX已有研究。具体SCML/build/symbol、分辨率、焦点、音效与粒子效果需读取项目资产并实际查看；HUD业务数据就绪和服务器权限要另接目标功能。
 - 项目需提供资产、布局、受众和输入方案。下一步验首次快照、dirty更新、HUD重建、幽灵切换、隐藏/关闭、按放配对、手柄与远端表现，并检查重复打开后的监听和声音退出。
@@ -76,6 +83,7 @@ Native AI Coding 每任务最多五条并使用十字段投影。下列 Core 记
 ## 船上装置与海钓
 
 - 船体与装置从[船与平台](boats-platforms.md)进入，新增钓具或鱼种从[海钓指南](ocean-fishing.md)进入。
+- 船上的拖网装满了一截、物品栏已有满度而旁观者仍看到空网，查看[服务端占槽到客机渔网外观](trawlnet-fullness.md)。
 - 已有 `EXP-OCEAN-001` / `EXP-OCEAN-002` / `EXP-OCEAN-003` 的平台成员、推力与制动，`EXP-FISH-001` / `EXP-FISH-002` / `EXP-FISH-003` 的竿饵、收获形态交接与鱼群生成。
 - 原生平台/碰撞、实际航速、落船与网络显示待验。固定鱼点完整补员/存档、海钓进行中的恢复、全部自定义船型与虚拟海洋实现需继续核查。
 - 项目需确定动力/耗能、制动组合、鱼饵数值、鱼种注入与生成时序。下一步验上下船、装置移除、动力叠加、存档恢复，以及抛竿取消、鱼挣脱、停止海钓、收获归属和新鱼Prefab预加载。
@@ -99,3 +107,11 @@ Native AI Coding 每任务最多五条并使用十字段投影。下列 Core 记
 跨任务公共入口包括 `FACT-DST-007` 的PostInit时点、`AI-N001-03` / `AI-N001-04` 的依赖就绪/构造阶段，以及 `AI-N001-09` 的资源Owner。先读本次真正涉及的记录，Native AI Coding 的五条预算按整个任务计算。来源变化时按[源码维护](../docs/source-compatibility.md)定位和逐引用复核，继续保留各记录原Scope。
 
 兼容目标要落实到具体Mod、版本和共享入口；当前地图未完成跨Mod组合盘点。性能问题沿[实用优化](practical-optimization.md)测实际热点。按[测试与交付](testing-release.md)区分静态检查、服务器行为、真实客户端与存档结果，命中的测试线索保留“尚待执行”状态，待目标项目实际运行后再记录结果。
+
+## 多人共同建设和每位玩家的使用资格
+
+大家分头贡献、每人单独领取的玩法，从“换一座还能不能领”和“什么才算给到了玩家”确定共同进度与个人记录的归属。[共同进度和个人历史](shared-progress-and-player-history.md)
+
+## 经过的时间和进房时的提示
+
+需要计时的玩法先决定暂停、退出、恢复后应当算过多少，再核对服务器的读数与保存。固定规则可以在本人本地界面就绪时显示，权威服务器才知道的成绩则沿动作发起人回送。[从暂停到存盘](game-time-and-pause.md) · [入场说明与个人结果](local-hud-on-join.md)

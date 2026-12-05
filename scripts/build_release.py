@@ -11,7 +11,7 @@ import tempfile
 import zipfile
 
 NAME = 'dst-mod-engineering'
-VERSION = 'v2026.11.13.4'
+VERSION = 'v2026.12.05.8'
 ARCHIVE = NAME + '.zip'
 CHECKSUMS = 'SHA256SUMS.txt'
 MANIFEST = 'RELEASE-MANIFEST.json'
@@ -34,7 +34,7 @@ MOD_EXAMPLES = (
     'examples/stage4-skill-resource-hud/scripts/s4hud_charge_values.lua',
     'examples/stage4-skill-resource-hud/scripts/s4hud_hud.lua',
 )
-SCRIPTS = ('dst_zip_tool.py', 'check_api.py', 'dst_modtest.py', 'source_payload.py', 'public_rebind.py', 'source_compatibility.py', 'catalog_fallback_policy.py', 'register_mechanisms.py', 'legacy_adapter.py', 'rebuild_knowledge.py', 'maintenance_support.py', 'build_release.py')
+SCRIPTS = ('dst_zip_tool.py', 'dst_mod_hooks.py', 'check_api.py', 'dst_modtest.py', 'source_payload.py', 'public_rebind.py', 'source_compatibility.py', 'catalog_fallback_policy.py', 'register_mechanisms.py', 'legacy_adapter.py', 'rebuild_knowledge.py', 'maintenance_support.py', 'build_release.py')
 SERVICE_FILES = ('LICENSE', 'README.md', 'config.example.json', 'dst_kb_cli.py', 'export_mcp_tools.py')
 SERVICE_DATA = ('dst-kb-service/dst_kb/contract_map.json',
                 'dst-kb-service/dst_kb/source_identity_map.json',

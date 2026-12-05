@@ -1,0 +1,95 @@
+{
+  "schema_version": "dst-mechanism-independent-review/1",
+  "reviewer": "Codex 着色器候选独立审阅",
+  "review_date": "2026-11-24",
+  "decision": "APPROVE_REVISED_RESEARCH_ONLY",
+  "approval_scope": "仅批准本份确切修订候选登记为 research / restricted / hold。正式登记和发行验收由总控执行。",
+  "topic": "render_shader_particle",
+  "candidate_sha256": "8994eb010b23eae7b4fd97e1aa1eca5f0ab1f686eb3f1391712d9f0c93968d8e",
+  "original_candidate_sha256": "01c8ffa91e70b61870526c62cee3d989914d69328b7f66430bc69812758c6783",
+  "approved_entry_ids": [
+    "EXP-RENDER-UI-001",
+    "EXP-RENDER-VFX-001",
+    "EXP-RENDER-UPDATE-001",
+    "EXP-RENDER-MAP-001",
+    "EXP-RENDER-HUD-001"
+  ],
+  "excluded_entry_ids": [],
+  "knowledge_status": "research",
+  "retrieval_status": "restricted",
+  "coding_status": "hold",
+  "runtime_verified": false,
+  "original_reference_counts": {
+    "byte_identical": 24
+  },
+  "added_reference_counts": {
+    "byte_identical": 24,
+    "review_required": 1,
+    "relocation_required": 1
+  },
+  "source_verification_sha256": "ae7a31ea3e5b3fb2b3ab5686fddbb7960724cbd40310f24c6d497072049d6ed3",
+  "source_archives": {
+    "762172": "733a0f7f97ace5a76aa5acee95405a6ec01697d93d844eeb4ecce7c001306980",
+    "763928": "bce7b98c9221a4a32e8039f310c2763aff994ed35a7cfeea1ae71ea69ab0c0f1"
+  },
+  "findings": [
+    {
+      "entry_id": "EXP-RENDER-UI-001",
+      "decision": "approved_after_revision",
+      "original_disposition": "revise",
+      "change": "补两组 setter 与 enable 合同、ui_cc 精确默认值、Quagmire/Moonstorm 消费者与继承的 Widget 退场。",
+      "overlap": [
+        "EXP-UI-003 的本地 HUD 挂载和布局"
+      ],
+      "increment": "ImageWidget 的效果选择和两组参数接口。",
+      "limit": "无当前图形验证。Lua 转发与原生 uniforms、shader 路径解析、资源释放各按自身边界记录。"
+    },
+    {
+      "entry_id": "EXP-RENDER-VFX-001",
+      "decision": "approved_after_revision",
+      "original_disposition": "revise",
+      "change": "补 SetRotationStatus、AddRotatingParticleUV 的角度/角速度与 UV 参数、皮肤装备生成及移除清理。两个皮肤表范围另定位 763928。",
+      "overlap": [
+        "EXP-PRES-003 的另一具名 FX 网络/非专服边界与 EmitterManager 清理",
+        "audio-particles 的同 prefab 导航"
+      ],
+      "increment": "糖果手杖和橙杖皮肤的具名调用，以及旋转路径中的逐粒子偏移提交。",
+      "limit": "旧 ANGLE 像素对照手动输入 UV；旧游戏探针为另一路 AddParticleUV 且当时未运行。本条保留 Lua 静态结论，游戏里的逐粒子旋转、选帧与复制等待总控补验。"
+    },
+    {
+      "entry_id": "EXP-RENDER-UPDATE-001",
+      "decision": "approved_after_revision",
+      "original_disposition": "revise",
+      "change": "加入非专服浮灯的实际 PostUpdate 消费者，将重入、稀疏数组和 native 画面时点移入未知。",
+      "overlap": [
+        "EXP-PRES-003 /claims/4 的 EmitterManager 四桶清理",
+        "N005-UI-C05 /claims/7 的 bramblefx OnUpdate"
+      ],
+      "increment": "全局 Lua 派发顺序、暂停边界、醒睡迁移、限时记录和 owner PostUpdate。",
+      "limit": "通过 Lua 核对回调次序，缺少 native 渲染回调和一般重入保证。"
+    },
+    {
+      "entry_id": "EXP-RENDER-MAP-001",
+      "decision": "approved_after_revision",
+      "original_disposition": "revise",
+      "change": "补 TERRAFORM Action、farming_manager 真实消费、world 与 owner/doer 同名事件的载荷区别，以及 ChangeTileRenderOrder 的保护和定义表范围。",
+      "overlap": [
+        "EXP-WG-005 的地皮注册与 worldgen 静态布局",
+        "EXP-FARM-001 /claims/0 的农田 onterraform 消费"
+      ],
+      "increment": "运行时 Map 包装、事件发送方与字段取值及定义序列的入口。",
+      "limit": "世界事件在 Lua 方法中发出，原生地皮绘制、重建范围和实际层次待验证。"
+    },
+    {
+      "entry_id": "EXP-RENDER-HUD-001",
+      "decision": "approved_after_revision",
+      "original_disposition": "revise",
+      "change": "补 SGwilson、classified 消费者、基类前端更新和 Kill，明确计时到时与 HUD 主动退场的区别。",
+      "overlap": [
+        "EXP-UI-003 与 EXP-CHAIN-SKILL-HUD-001 的本地 HUD 构造、重建和 Widget 归属"
+      ],
+      "increment": "RingMeter 的单世界点锚定、重投影、暂停和退场。",
+      "limit": "跟踪的是保存的世界点。屏幕矩阵、缩放、遮挡和画面尚无本轮证据。"
+    }
+  ]
+}

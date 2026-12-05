@@ -4,7 +4,7 @@ import json
 import math
 from collections import Counter
 from functools import cached_property
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 import re
 import sys
 
@@ -182,8 +182,8 @@ class PublicCatalog(Server):
     instructions = INSTRUCTIONS
 
     def __init__(self, root):
-        super().__init__()
-        self.root = Path(root).resolve() / 'knowledge'
+        super().__init__(package_root=root)
+        self.root = self.package_root / 'knowledge'
         try:
             manifest = json.loads((self.root / 'PACKAGE-MANIFEST.json').read_text(encoding='utf-8-sig'))
             self.files = {row['path']: row for row in manifest['files']}
@@ -303,7 +303,8 @@ def main(root, command, tool_name=None, arguments=None, fallback_notice=None):
         server.instructions += ' Availability fallback: ' + json.dumps(fallback_notice, ensure_ascii=False)
     try:
         if command == 'status':
-            print(json.dumps(server.boundary() | {'records': len(server.rows), 'tools': [t['name'] for t in TOOLS]}, ensure_ascii=False))
+            print(json.dumps(server.boundary() | server.package_identity |
+                             {'records': len(server.rows), 'tools': [t['name'] for t in TOOLS]}, ensure_ascii=False))
         elif command == 'call':
             print(json.dumps(server.call(tool_name, arguments or {}), ensure_ascii=False))
         elif command == 'serve':

@@ -1,6 +1,6 @@
 # 放置、部署与施工的接线
 
-普通建筑沿配方 BUILD 或库存物品 DEPLOY 接线。需要跨多次投料保存进度时，再接 ConstructionSite。预览坐标、套件初始化与拆除、累计投料的来源见 [EXP-BUILD-001～003](../knowledge/research/native-mechanisms/placement_construction-4cae4883e62c.json)。
+普通建筑沿配方 BUILD 或库存物品 DEPLOY 接线。可反复使用的道具若先在地面或移动甲板选点预览，再独立确认，见下文的选点、取消和成功扣量。需要跨多次投料保存进度时，再接 ConstructionSite。预览坐标、套件初始化与拆除、累计投料的来源见 [EXP-BUILD-001～003](../knowledge/research/native-mechanisms/placement_construction-4cae4883e62c.json)。
 
 本指南依据 762172 / build26474873 的指定源码 ZIP 静态核对。机制条目保留静态研究状态。示意代码用于已有 prefab 的对应位置，资源、注册和玩法参数由具体项目提供。
 
@@ -11,6 +11,7 @@
 | 配方直接造建筑 | recipe 指定 placer，PlayerController 预览并提交，Builder 生成目标 | DC-C01、NC-N004-FINAL-08、EXP-CRAFT-002 |
 | 背包套件放建筑 | 物品 deployable + 独立 placer + 目标 prefab，按需求采用 MakeDeployableKitItem | DC-C01～03、EXP-BUILD-002 |
 | 挖起植物重新种植 | 复用种植物的部署模式、可种条件及短小 ondeploy | DC-C01～04 |
+| 先选地面或移动甲板，再确认放置 | 本地预览，主模拟复查道具和同一落点，成功创建联网对象后扣用量 | 下文的独立确认与船上归属 |
 | 已建现场分次投料 | CONSTRUCTION_PLANS + constructionsite + 既有施工会话和容器 | EXP-BUILD-003 |
 
 普通 DEPLOY 已有单件移交、提交复检和失败返还合同。Builder 和 Workable 的基础流程也已有覆盖，按现有条目接入即可。[物品与种植物](items-food-plants.md) · [动作生命周期](action-lifecycle-architecture.md)
@@ -25,6 +26,21 @@
 TestCanBuild 透传 can_build、mouse_blocked。oncanbuild/oncannotbuild(inst, mouse_blocked) 执行后会结束当次 OnUpdate，自定义消费者因此承接默认颜色、显隐及随后辅助更新的职责。moon_device 的 file-local override 回调展示了吸附接线，并带有其任务进度特定的准入策略。[EXP-BUILD-001 的 BUILD-S03～12](../knowledge/research/native-mechanisms/placement_construction-4cae4883e62c.json)
 
 GetDeployAction 会从当前 placer 位置创建动作并记录 selected_pos，成功回调清除此值。提交点 override 的消费发生在具体控制器路径，排查偏移时同时看创建动作与 DoAction 的实际位置写入。[EXP-BUILD-001-C03](../knowledge/research/native-mechanisms/placement_construction-4cae4883e62c.json)
+
+## 地面或移动甲板先选点，再确认放置
+
+**原版一次部署。** 活动物的本地 placer 随输入更新预览并预检，控制器取消放置时清理预览，世界右键提交实际选点。鼠标右键把实际提交点换算到平台局部 x、z，手柄部署从 `BufferedAction` 的 `DynamicPosition` 取得平台引用与局部点。原版 RPC 携带相对坐标标志，服务端在缺少标志所指的平台时丢弃请求，有平台时按当前变换还原世界点，再交控制器重建动作。动作执行时从 `GetActionPoint()` 取当时的点，前置检查与部署复查使用这次取得的同一个世界点。 `anchor_item` 是原版一次性部署套件，沿普通分支移交一件，创建锚并消费该套件。 `ACTIONS.DEPLOY` 还有保留库存和投射物分支。普通移交的失败返还以 `Deployable:Deploy` 返回值为准，后者复查通过后会调用 `ondeploy`，它自身的返回值没有纳入回调的生成结果。可反复使用的道具按自己的生成结果结算。[DC-C03 的 /claims/2](../knowledge/data/nativecore/native-core.json) · [EXP-BUILD-001～002](../knowledge/research/native-mechanisms/placement_construction-4cae4883e62c.json)
+
+**独立确认的实现步骤。**
+1. **选点和取消。** 可复用 placer 或自己的本地选择器，预览只向发起者显示。选定最终落点时，地面保存世界点，甲板从选中点取平台，记录该船实体引用和经 `entity:WorldToLocalSpace` 换算的局部点。 `DynamicPosition` 展示了原版表示。有独立确认 RPC 时，可携带地面/甲板类型和能认回同一船的网络引用，或由服务器留在发起者的待确认会话。取消时删掉私人预览，若已有会话则同时清理会话。
+2. **服务端复查。** 校验玩家确实持有本次道具、有可用次数且距离合规。甲板确认时从所选原船的现时变换用 `entity:LocalToWorldSpace` 恢复落点，核对原船有效且 `TheWorld.Map:GetPlatformAtPoint(x, z)` 返回同一艘船。原船消失或该点换到别船时拒绝。地面点要求地图查询仍为空且是可放地面。两者都在实际落点重验可放范围与占用，例如调用 `Map:IsDeployPointClear` 搭配对应地面或甲板的几何门禁。 `DynamicPosition:GetPosition()` 遇到已移除的平台会清引用和局部点并返回 nil，须检查返回的坐标并保留原船身份。
+3. **创建、随船和扣量。** 校验通过才由主模拟创建联网标记，让其他玩家看到。船属标记用该船的 `hull:AttachEntityToBoat(mark, local_x, local_z, true)` 建立父子关系，随船移动并随船移除。独立结构可沿普通平台成员关系跟船。生成及所需挂接成功后，才在同一个权威路径对原物品 `finiteuses:Use(1)`。已有待确认会话时使用一次性提交状态防止重复结算。显式扣量与动作自动扣量选用一处。取消、拒绝和生成失败均无真实标记或扣量。
+
+[联机权威](networking-rpc.md) · [船上归属](boats-platforms.md#船上位置由平台关系维护) · [扣量接线](chain-skill-resource-hud.md)
+
+### 源码与验证范围
+
+新增接线核对 763928 的 `scripts/util.lua:1117–1153`、`scripts/bufferedaction.lua:2–20,39–46,90–102`、`scripts/components/placer.lua:215–229`、`scripts/components/playercontroller.lua:815–823,886–899,1043–1064,1539–1547,4972–4979,5041–5090`、`scripts/networkclientrpc.lua:48–56,113–159,278–301`、`scripts/actions.lua:1607–1641`、`scripts/components/deployable.lua:104–147`、`scripts/components/map.lua:263–295,824–847`、`scripts/components/hull.lua:5–26`、`scripts/components/finiteuses.lua:81–87`、`scripts/prefabutil.lua:67–74,114–149` 和 `scripts/prefabs/anchor.lua:152–154`。763928 原版隔离专服的控制台探针记录同船局部点，在原版划桨力使船移开 6.39 个世界单位后还原同一甲板点。原船移除且同类新船覆盖落点后，旧点连续解析均为 nil。首次解析清掉平台引用后，旧动作的 `IsValid()` 可以回到 true，坐标仍为 nil。另一轮无 Mod 专服让持原版船锚套件的角色进入 DEPLOY 状态图，实际部署一个随船的锚、消费所选套件并保留备件。两项均用控制台夹具。路标粉笔示例在服务器按玩家保存私有候选并单发预览，确认后使用 `AddChild` 建立船属实体。763928 隔离专服夹具确认了地面、移动甲板、生成后跟船、换船拒绝和重复确认仅一次扣量。先选甲板点、移船，再用原版套件把锚放到原船的同一局部点，占用复查失败，粉笔次数保持且无新标记。一轮非房主图形客机用前端输入夹具验证取消、移动甲板确认和创建后继续跟船，并在旁观场景收到已创建的标记；付款方在该旁观场景由服务器夹具驱动。画面像素、物理键鼠、手柄及双真实客机同场仍待验证。
 
 ## 范围圈随预览退出
 

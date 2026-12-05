@@ -1,46 +1,26 @@
 # 独立原版机制研究族
 
-`knowledge/FAMILY-REGISTRY.json` 登记历史三族和 `native_mechanism`；`CATALOG.json` 的 file/pointer、状态和数量从该登记及其 hash 绑定的正文生成。历史 64/13/110 条身份保留，新增研究按实际登记验收。当前机制族113条，与历史三族合计300条，机制族的 `api_contracts` 共420项。已有Brain、世界生成、料理/调味、成长/再生、生存/表现、事件/加载、生命周期/恢复、动作、战斗、物品、制作、移动、世界分片、UI、生物AI、农作、船体、装备、投射物、建筑、种群、袭击和海钓研究，本轮再补四条具名功能链。实际登记数量读目录 `counts`，合同数按该族登记记录逐项复算。
+`knowledge/FAMILY-REGISTRY.json` 登记历史三族和 `native_mechanism`；`CATALOG.json` 的 file/pointer、状态和数量从该登记及其 hash 绑定的正文生成。历史 64/13/110 条身份保留，新增研究按实际登记验收。当前机制族 123 条，与历史三族合计 310 条，机制族的 `api_contracts` 共 438 项。下文的阶段记录保留各自新增范围。实际登记数量读目录 `counts`，合同数按该族登记记录逐项复算。
 
 机制研究为 `research/restricted/hold`；审阅绑定精确候选 SHA。来源引用提供限定归档的文件/范围定位与 hash，原生与动态依赖按条目 unknowns 保留。通用准入见[检索策略](../references/kb-retrieval.md)。
 
 ## 查询和完整读取
 
-完整服务可按 ID 使用统一对象审阅，或按 API 跨族导航后执行返回的 `results[].followup`，无需先选择知识族。下列入口保留显式 Reviewer、HOLD、身份歧义、Scope、更正、来源状态与未知。
+默认公共 Reviewer 可按 ID 读正文，或在精确 API 导航之后跟进实际登记对象。两者都无需准备来源。
 
-```json
-{"id":"EXP-CHAIN-SPELL-001","projection":"reviewer","purpose":"review","max_bytes":24000}
+```text
+get_entry(id="EXP-CHAIN-SPELL-001")
+get_entry(id="EXP-AI-003", pointer="/claims/0", max_bytes=24000)
+lookup_api(symbol="Growable:Pause", family="native_mechanism", projection="reviewer")
 ```
 
-上例传给 `get_entry`。`lookup_api` 使用 `symbol`、`family="all"`、`projection="reviewer"`，按响应给出的实际ID/pointer补读。对象分页时原样使用 `continuation`，总预算为1000–64000字节；pointer可直接选对象，cursor绑定原选择、记录与环境。原子子字段归一到完整owner，必需上下文无法交付时保留withheld，达到上限后转文件阅读。命令行 `run_kb.py review ID` / `run_kb.py review --api "符号"` 均要求已准备完整来源，详见[统一读取](knowledge-integration.md)与[检索策略](../references/kb-retrieval.md#四族完整对象审阅)。
+读取 `objects[].value`、Scope、原文 limitations、实际引用和 `source_input_assessment`。指针可选 claim、API 合同或步骤。子字段如 `/claims/0/statement` 会扩回完整 owner。原样执行 `continuation.tool/arguments`。公共读取预算 1000–64000 字节，达到上限仍无法交付时按 CATALOG 读文件。命令行用 `run_kb.py find` 定位，`review ID` 读正文，`review --api "Growable:Pause"` 导航 API。旧两工具目录模式可用 `read_public_entry(id="EXP-AI-003", purpose="review", pointer="/claims/0")`，预算上限为 24000。 [统一读取](knowledge-integration.md) · [检索策略](../references/kb-retrieval.md#四族完整对象审阅)
 
-目录模式：`search_catalog(query="具名停止")` 或实际符号；`read_public_entry(id="EXP-AI-003", purpose="review", pointer="/claims/0")`。只能显式 review；同一原子携带完整 entry Scope、unknowns、顶层 source_epoch/archive_sha256/limitations 及该原子的实际 local refs。
+`lookup_api` 默认跨族，也可用 `family="native_mechanism"` 限定机制。机制身份来自 `api_contracts`。支持无参数的完整符号、裸名、`require("map/object_layout").Convert`。按实际 owner、`identity_kind` 与精确 `source_file` 消歧，读分组和 `results[].followup`。动态索引如 `countprefabs[prefab]` 按 ID/pointer 阅读。文件局部与公开导出保留实际可见性。公共导航的空结果只说明本次匹配范围，实际声明和调用方可在目标源码核对。
 
-无需来源时，命令行可继续用 `find/read` 进行上述公开目录阅读，按响应的 `child_pointers` 与24000字节上限处理。公开目录与完整服务各按自身响应字段读取。
+显式历史证据请求使用来源校验。用 `get_entry(id="EXP-AI-003", projection="reviewer", view="evidence", source_epoch="759671")` 查看 `entry.references`，再按清单中的 `reference_index` 调用 `resolve_evidence`。机制引用的顺序由条目所用引用确定，单个结果读 `evidence.value`、`evidence.pointer`、Scope 和来源边界。无准备来源时返回 `SOURCE_VERIFIED_SERVICE_UNAVAILABLE`，公共正文继续可读。 [公共正文与历史证据](public-reader.md#公共正文与历史证据)
 
-完整服务：显式 `projection="reviewer"`。`search_kb(query="PriorityNode", mode="research", projection="reviewer")` 或精确 ID 可进入独立研究查询；默认任务检索不混入 restricted 研究，Coding 始终拒绝。研究查询采用有界词项导航，不表示语义任务契约已被证明；结果保留完整原文和 Scope。它不改动旧三族的物理声明、行为契约或任务投影 guards。
-
-```json
-{"id":"EXP-AI-003","projection":"reviewer","view":"reviewer","max_bytes":64000}
-```
-
-上述是原有 `get_entry` 按机制族读取的兼容参数。按原子读取可加 `pointer="/claims/0"`、`/api_contracts/0` 或 `/mechanism_steps/0`；新族的 max_bytes 可在 1000..64000 内显式选择。若请求 `/claims/0/statement`，服务会校验该指针后交付整个 `/claims/0`，避免把 statement 从 kind、条件和证据拆开。API 契约也可通过这一路读取。`lookup_api` 默认 `family="legacy"`，继续使用旧物理声明/行为映射 guards；机制研究可显式选择 `family="native_mechanism"`，或用 `family="all"` 统一导航，均保留 `projection="reviewer"` 的要求。来源 symbols 的同名字符串仅用于来源提示，API身份由相应声明/合同路径核对。
-
-研究 API 身份入口示例，参数传给 MCP 的 `lookup_api`。统一命令行可用 `python -B -X utf8 run_kb.py review --api "Growable:Pause"`。
-
-```json
-{"symbol":"Growable:Pause","family":"native_mechanism","projection":"reviewer","max_bytes":24000}
-```
-
-研究入口仅从 `api_contracts` 声明导航，支持精确限定符号、裸叶名称，以及 `require("map/object_layout").Convert` 形式；查询不带参数，返回原子保留原来的完整签名。动态索引 `countprefabs[prefab]` 不伪装为可静态调用的全局 API，应按 ID/pointer 读取。匹配区分大小写和 owner，不从 aliases、依赖或引用 symbols 生成契约。`owner`、`identity_kind` 与精确 `source_file` 可显式缩小身份；支持 method、component_method、module_export、file_local、environment_member、global、qualified_member 和 unknown。类型只是保守的声明形态导航，原 visibility 原文仍是限制依据，既不证明物理声明也不证明公共 API。模块名称的单双引号必须配对；混配引号直接拒绝，不归一化成已有身份。明确 file-local 优先保留；明确未导出或 require 外观缺少作者导出声明时返回 unknown，不能凭名称形态覆盖局部限制。
-
-同名不同 owner、来源文件、visibility 或证据 epoch/archive 返回 `RESEARCH_IDENTITY_AMBIGUOUS` 和有界候选列表，不按排名或 top_k 自动选一个契约；列表截断仍保留总身份数和歧义标记。文件 local 实现与模块导出保持不同身份，重复记录的同一声明不制造歧义。没有命中只表示研究契约覆盖缺口，不表示 API 不存在；同文件仍有多个身份时需继续限定，不能自动合并。
-
-所有 view 均交付完整 `/api_contracts/N` 原子和完整 Scope、entry/API unknowns、顶层来源版本/limitations、实际引用、审阅记录、HOLD 与未实测声明；不会把 decision 压成省略条件的摘要。max_bytes 为 1000..64000（默认 24000），对最终 JSON 及来源环境一起计费，放不下整体 withheld，并尽量附精确 get_entry 跟进入口；必要环境本身超预算时只返回无事实的 withheld。top_k 只限制交付数量/候选列表，不消除歧义，结果/候选截断分别标明。`RESEARCH_CONTRACT_DELIVERED` 只表示本次原子完整交付，不表示运行验证、公共 API 保证或 Coding 准入。
-
-`resolve_evidence(id="EXP-AI-003", projection="reviewer", reference_index=0)` 返回该 entry 实际使用的 local source ref 完整定位，附必要 Scope/来源身份/limitations；不恢复 Lua。引用顺序是对 entry 内 evidence_refs/dependency_refs 递归去重的稳定次序，返回 reference_index 与实际 pointer；不假定它等于文件顶层 source_references 的数组顺序。
-
-`get_context_bundle` 的显式 Reviewer research 仍使用 compact 5/16000、normal 8/32000、deep 12/64000 限额。每次对实际完整响应（含 source_environment、Scope、limitations、实际引用）计费。放不下时整体 withhold 并给定向读取提示；不会裁剪机制链或未知边界。目录单次最多 24000 字节，较大条目按原子读取。
+旧来源服务的显式 Reviewer research 上下文仍使用 compact 5 条/16000 字节、normal 8 条/32000 字节、deep 12 条/64000 字节限额，来源环境计入整体预算。按返回的定向读取提示补读所需对象。
 
 ## 登记与维护
 
@@ -74,7 +54,7 @@
 
 ## 四条有限功能链
 
-本轮增加以下762172具名链，复用既有合同并补缺失消费者和接线，合计新增4条研究与16项API合同。各链保持 `research/restricted/hold`。指南内含自写最小示例，其数值、消费与恢复政策按演示身份使用。
+`v2026.11.12.5` 增加以下 762172 具名链，复用既有合同并补缺失消费者和接线，合计新增 4 条研究与 16 项 API 合同。各链保持 `research/restricted/hold`。指南内含自写最小示例，其数值、消费与恢复政策按演示身份使用。
 
 | 登记 ID | 有限范围与新增合同 | 指南 |
 |---|---|---|
@@ -83,4 +63,4 @@
 | EXP-CHAIN-DEPLOY-001 | portabletent_item/portabletent普通部署与收起、uses交接、稳定形态保存，并记录收起动画中恢复缺口；5项API | [可收起建筑链](../references/chain-deployable.md) |
 | EXP-CHAIN-STAGE-001 | 普通pigman的normal/werepig两态，至属性、Brain/SG、回退、卸载和恢复字段；7项WereBeast API | [阶段生物链](../references/chain-creature-stage.md) |
 
-候选已有静态和Lua替身检查记录，研究正文保留 `runtime_verified=false`。四个自写示例完成有限专服验证，装备、建筑和生物示例另完成同一隔离存档重启，范围见[本轮说明](phase15-unified-chains.md)。这些具名运行不提升整条源码研究为运行保证。真实客户端、链外特殊角色/变体、完整Boss、技能树、跨分片和第三方组合继续按具体缺口核查。
+候选已有静态和Lua替身检查记录，研究正文保留 `runtime_verified=false`。四个自写示例完成有限专服验证，装备、建筑和生物示例另完成同一隔离存档重启，范围见[阶段 15 说明](phase15-unified-chains.md)。这些具名运行不提升整条源码研究为运行保证。真实客户端、链外特殊角色/变体、完整Boss、技能树、跨分片和第三方组合继续按具体缺口核查。

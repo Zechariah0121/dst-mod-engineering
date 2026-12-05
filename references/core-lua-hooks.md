@@ -6,12 +6,16 @@
 
 | 入口 | 实际机制 | 开发时的选择 |
 |---|---|---|
-| `modmain.lua` / `modworldgenmain.lua` | `mods.lua:CreateEnvironment` 创建模组环境；`modutil.InsertPostInitFunctions` 注入该阶段的 API | `AddPrefabPostInit` 等使用环境提供的函数；引擎对象用明确的 `GLOBAL` 引用 |
-| `modimport("scripts/my_mod/setup.lua")` | 执行脚本前 `setfenv(chunk, env.env)` | 同一模组环境共享 `modname` 和注入函数；每次调用都会执行，不把它当缓存模块 |
-| 通常的 `require("my_mod/config")` | 通过 Lua loader 加载模块，并按模块名缓存返回值 | 返回表或函数作为接口；文件夹命名空间避免与其他模组共享同一缓存键 |
-| PrefabFiles 指定的文件 | `LoadPrefabFile` 加载并收集 chunk 的多个返回值 | 正常使用游戏全局；不能假设拥有 modmain 环境的 `GLOBAL`、`modname` 或自定义变量 |
+| `modmain.lua` / `modworldgenmain.lua` | `CreateEnvironment` 创建模组环境，`InsertPostInitFunctions` 按阶段注入 API | 游戏阶段直接用 `AddAction`、`AddComponentAction`、`AddPrefabPostInit` 等注册函数 |
+| `modimport("scripts/my_mod/setup.lua")` | 执行前用 `setfenv(chunk, env.env)` 设置同一模组环境 | 共享 `modname` 与注入函数，每次调用都执行，脚本返回值会被丢弃 |
+| 通常的 `require("my_mod/config")` | 模块在游戏全局环境中执行，按模块名缓存 | 返回表或函数作为接口，用模组专属目录限定模块名 |
+| `PrefabFiles` 指定的文件 | `LoadPrefabFile` 执行 prefab 文件并收集其返回的 prefab | 直接使用游戏全局，如 `Prefab`、`Asset` 和 `CreateEntity` |
 
-“`scripts/` 下禁止某个变量”不是语言规则。文件路径不能决定环境；同一文件被 `modimport`、`require` 或自定义 loader 加载时，结论可能不同。`local GLOBAL = _G` 也是合法局部别名。跨模块通信优先返回接口、函数参数或闭包；不必为了传值把所有内容放进 `TUNING`、`STRINGS` 或 `_G`。
+同一文件放在 `scripts/` 下，也要按实际加载入口判断可见变量。763928 的默认 `modmain` 和 `modimport` 脚本可以直接用 `pairs`、`ipairs`、`type`、`tostring`、`print`、`math`、`table`、`string`、`require`。`pcall`、`rawget`、`select`、`error`、`assert` 等未直接导出，需要时逐个从 `GLOBAL` 取，例如 `local pcall = GLOBAL.pcall`。默认环境未提供裸 `_G`，`local GLOBAL = _G` 会把可用的 `GLOBAL` 遮成 nil。用 `local G = GLOBAL` 就能保留对游戏全局的引用。
+
+通常的 `require` 和 `PrefabFiles` 文件可直接用游戏全局的 `pcall`、`assert` 等。入口里的 `GLOBAL`、`modname` 和模组注册函数不会随加载传入。需要入口里的依赖时，可让模块返回接口，再由入口通过参数或闭包传入所需值。
+
+上表以 763928 默认加载路径为准，自定义加载器按其实现判断。原版入口见 `scripts/mods.lua:258–320, 552–571, 638–662`、`scripts/util.lua:788–796`、`scripts/main.lua:129–168` 和 `scripts/mainfunctions.lua:171–200`。
 
 一个明确且无需环境代理的 modmain 片段：
 
@@ -31,6 +35,12 @@ end)
 新代码需要哪些引擎对象就显式取哪些 `GLOBAL` 引用，无需另建 env 代理。既有项目若用 `__index` 回落到 `_G`，修改前检查它服务的消费者和原元表；不要为统一风格无关重写。代理不能创造不存在的 `SCIENCE` 常量。区分 `env.AddRecipe2`、`GLOBAL.TECH.SCIENCE_TWO` 与并不存在的裸 `SCIENCE`。
 
 `modmain` 通常先于世界实例创建：顶层注册回调可以，顶层立即访问 `TheWorld.components` 不可以。需要世界对象时在世界初始化或运行时回调内取；不要顶层 `local world = G.TheWorld` 把当时的 nil 永久捕获。专服没有本地玩家 HUD，`ThePlayer` 也不能当服务器上的“当前施法者”。
+
+### 能开服，为什么第一次使用物品才报错？
+
+按玩家的正常操作重现一次，在报错的一端看日志，从调用栈里第一处指向自己 Mod 文件的行号开始查。遇到 `attempt to call global 'pcall' (a nil value)`，先查这个函数名从哪里取。遇到索引 nil，例如读 `TheWorld.components`，先检查当时世界是否已创建、对象或所需组件在这一端是否存在。
+
+找到定义回调的文件，按上表查它的加载入口。763928 隔离专服里的同一次原版 `EQUIP` 执行了两个回调，`modimport` 文件定义的回调仍用模组环境，需要从 `GLOBAL` 取 `pcall`，`PrefabFiles` 文件定义的回调可直接用游戏全局的 `pcall`。修好后重复同一操作，确认没有再报错且动作结果确实生效。
 
 ## Lua 函数并非被统一禁用
 

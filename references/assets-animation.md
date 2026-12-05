@@ -24,6 +24,20 @@
 - 只补动作、复用已有 build：允许 animation-only；原版 `player_idles_wilson.zip` 是此类资源。
 - 不能为满足“三件套”补造无用动画，也不能无条件删除 `anim.bin`；先查哪些调用依赖它。
 
+## 想让玩家举稳工具再落下，先查两份时间轴
+
+765779 的威尔逊用普通鹤嘴锄左键开采普通岩石（`rock1`），可以从这一镐判断改动放在哪里。
+
+| 玩家需求 | 原版负责处 | 可以怎样做 |
+| --- | --- | --- |
+| 举镐多停一拍，仍在原时刻敲中 | `data/anim/player_actions_pickaxe.zip` 只有 `anim.bin`。bank 是 `wilson`，`pickaxe_loop` 有下、左右共轨、上三条记录，各 19 帧、30 FPS | 在另取名字的时间轴重排完整姿势，保留角色和手持物的元素、矩阵与图层顺序。按原朝向分别检查并播放新片段 |
+| 镐头换样子，手的轨迹照旧 | `scripts/prefabs/pickaxe.lua` 普通装备分支将 `swap_pickaxe` build 的 `swap_pickaxe` 符号挂到人物 `swap_object` | 查装备画件和该动作所引用的符号帧。地面物品的 `pickaxe` build 另有用途 |
+| 岩石晚一点真正受力，或中途放下不消耗耐久 | `scripts/stategraphs/SGwilson.lua` 的 `mine_start` 播前摇，`mine` 的 `TimeEvent(7 * FRAMES)` 才提交工作。第 9 帧释放再次起手的门禁，第 14 帧按长按、目标等条件重推 | 改权威状态的提交时点和取消窗口。查 `ACTIONS.MINE`、目标工作量和工具剩余次数。客户端预测起手走 `SGwilson_client.mine_start` 的 `pickaxe_pre` 和 `pickaxe_lag` |
+
+帧号从 0 和进入挥击状态起算。在调整节奏的示例中，取全部朝向的原姿势、固定首帧和末帧，并让输出帧 7 继续引用原帧 7。离线对照第 4 帧可见举镐改变，第 7 帧两版元素和合成像素相同。实际开采还要在最终左键候选上点按、松开，并由服务器核对一次工作的目标与耐久。按住则可能开始下一次挥击。
+
+`krane --check-animation-fidelity` 将这份原版挥击导为 Spriter 时，对下臂、上臂或脚等部件报出矩阵近似。只改停顿可以复用原始整帧矩阵。要改某个关节时，请在目标朝向检视该部件的旋转、缩放与遮挡，再用角色和装备的实际 build 对照。[人物与手持装备](character-and-equipment-art.md) · [可取消动作的输入与结算](action-lifecycle-architecture.md)
+
 ## 换符号与手持装备
 
 ```lua
