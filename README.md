@@ -6,7 +6,7 @@
 
 当前共 **310 条登记知识：64 基础 + 13 Native AI + 110 Native Core + 123 机制研究**。默认检索直接发现并读取公共知识和任务指南；来源变化单独评估相关证据，作者更正由统一维护入口生成候选。见[公共读取](docs/public-reader.md)、[证据快照](docs/evidence-snapshots.md)和[作者维护](docs/author-maintenance.md)。
 
-发行包 `v2026.12.05.8` 附 77 篇可检索指南。main 的 `v2026.12.06.1` 源码包有 78 篇，新增用原生选人、衣柜和制作栏给自己的角色、物品和装备换外观的专题。[皮肤系统](references/mod-skin-system.md)
+发行包 `v2026.12.05.8` 附 77 篇可检索指南。main 的 `v2026.12.06.2` 源码包有 78 篇，新增用原生选人、衣柜和制作栏给自己的角色、物品和装备换外观的专题。[皮肤系统](references/mod-skin-system.md)
 
 机制研究族包含 438 项 API 合同。首次开发可从玩家的操作和看到的结果进入，涉及同一件物品或某两个对象之间的关系时可以深入查身份与恢复。[从玩家看到的事找到代码](references/from-play-to-code.md) · [怎样认出同一个游戏对象](references/entity-identity.md)
 

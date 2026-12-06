@@ -129,12 +129,25 @@ class PublicReaderTests(unittest.TestCase):
         for question, identifier in QUESTIONS:
             with self.subTest(query=question):
                 result = self.reader.call('search_kb', {'query': question, 'top_k': 3})
-                selected = next(r for r in result['results'] if r['entry']['id'] == identifier)
-                body = selected['reading']
+                hits = {r['entry']['id']: r for r in result['results']}
+                self.assertIn(identifier, list(hits), question)
+                body = hits[identifier]['reading']
                 self.assertTrue(body['objects'])
                 self.assertTrue(body['scope'])
                 self.assertTrue(any(len(json.dumps(o['value'], ensure_ascii=False)) > 20 for o in body['objects']))
                 self.assertLessEqual(review_reader.size(result), 64000)
+
+    def test_character_effect_cleanup_and_skin_queries_return_the_relevant_guides_first(self):
+        cases = [
+            ('角色死亡复活后定时效果如何清理', 'characters-brains-stategraphs.md', 'StopTimer'),
+            ('自有角色换皮肤', 'mod-skin-system.md', '衣柜'),
+        ]
+        for query, guide, marker in cases:
+            with self.subTest(query=query):
+                result = self.reader.call('search_kb', {'query': query, 'top_k': 1})
+                hit = result['results'][0]
+                self.assertEqual(hit['entry']['id'], f'guide:references/{guide}')
+                self.assertTrue(any(marker in obj['value'] for obj in hit['reading']['objects']))
 
     def test_indexed_cases_use_noncanonical_ids_and_the_same_get_entry_contract(self):
         for name in ('clocks-sound', 'entry-ui-network', 'fixtures-release', 'transactions-crafting'):

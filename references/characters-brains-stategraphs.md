@@ -37,6 +37,11 @@ return MakePlayerCharacter("my_mod_character", nil, nil,
 
 幽灵 UI 应接实际客户端状态链：原版 `player_classified.isghostmode` dirty → 玩家 `SetGhostMode` → HUD / `StatusDisplays:SetGhostMode`。初始化主动刷新一次，并在真实状态变更时刷新；不能用“dirty没变化”作为所有 HUD 都必须每帧轮询的理由。
 
+### 角色死亡与复活时怎样清理定时效果
+
+- 若增益应在角色死亡时结束，在服务端监听玩家自身的 `death`，让死亡和自然到期调用同一个清理函数。用 `DoTaskInTime` 计时就保留任务句柄，提前结束时调用 `:Cancel()` 并清空引用。用 `timer` 组件计时就调用 `inst.components.timer:StopTimer(name)` 停掉本效果的计时器。移除加成时使用施加时的来源和键，例如用 `locomotor:RemoveExternalSpeedMultiplier(source, key)` 撤销加速，其他装备的速度加成仍然有效。
+- 角色复活后，已经结束的效果保持结束。若设计要求在幽灵期间暂停计时，死亡时记下剩余时长，在 `ms_respawnedfromghost` 时按该时长恢复一次。若幽灵期间照常计时，复活时只续尚未过期的部分。原版玩家事件见 `prefabs/player_common_extensions.lua`。验证时让角色在效果到期前死亡并复活，再等过旧截止时间，检查旧回调是否误删新获得的加成。跨存档恢复的完整示例见[限时增伤装置](chain-timed-effect.md)。
+
 ## 台词与角色专属数值
 
 台词结构按消费者需要填写：普通条目是字符串；分支条目用原版期待的状态键；随机候选是数组。`ANNOUNCE_X = { ANNOUNCE_X = "..." }` 并不等价于 `ANNOUNCE_X = "..."`，无 modifier 时消费者查 `GENERIC` 或数组，写错会静默回退。
