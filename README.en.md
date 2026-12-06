@@ -10,7 +10,9 @@ The character case guide covers the last bite of a candy loop and interruptions 
 
 The knowledge base has **310 registered records: 64 foundation, 13 Native AI, 110 Native Core and 123 mechanism research records**. Default retrieval discovers and reads public knowledge and task guides. Current-source evidence is assessed independently, and one maintenance entry produces correction candidates. See [public reading](docs/public-reader.md), [evidence snapshots](docs/evidence-snapshots.md), and [author maintenance](docs/author-maintenance.md). Detailed technical guides are mainly in Chinese.
 
-The package includes 77 searchable guides and 438 API contracts in the mechanism research family. Readers new to DST can start with a player-visible action and follow it into the game code. A second guide explains how objects and their relationships survive changes of view or a world reload. [From play to code](references/from-play-to-code.md) · [Entity identity](references/entity-identity.md)
+The published `v2026.12.05.8` package includes 77 searchable guides. The `v2026.12.06.1` source package on main has 78, including a runnable mod that connects custom character, item and equipment skins to the native selection, wardrobe and crafting interfaces. [Mod skins (Chinese)](references/mod-skin-system.md)
+
+The mechanism research family contains 438 API contracts. Readers new to DST can start with a player-visible action and follow it into the game code. A second guide explains how objects and their relationships survive changes of view or a world reload. [From play to code](references/from-play-to-code.md) · [Entity identity](references/entity-identity.md)
 
 The vanilla fence gate and cookbook show how a multiplayer feature can expose current world state to a late arrival and deliver a separate result to the player who acted. [Shared state and player feedback (Chinese)](references/shared-state-and-feedback.md)
 

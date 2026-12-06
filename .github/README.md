@@ -10,6 +10,7 @@
 | 换材质、调界面颜色、处理半透明遮挡 | [Shader（着色器）](#shader) |
 | 做按钮、状态条、背包界面或地图选点 | [界面与交互](#界面与交互) |
 | 做玩法、改原版、处理联机和存档 | [代码](#代码) · [角色](#角色) · [技能](#技能) · [武器](#武器) |
+| 给自己的角色、物品和装备做皮肤 | [代码 · 皮肤系统](#皮肤系统) |
 | 加音效、调远近、让声音随动作收尾 | [音频](#音频) |
 
 **第一次做 Mod？** [从玩家看到的现象找到代码](https://github.com/Zechariah0121/dst-mod-engineering/blob/v2026.12.05.8/references/from-play-to-code.md)。手头还没有工程，可以从两个自写示例开始。[限时增伤装置](https://github.com/Zechariah0121/dst-mod-engineering/tree/v2026.12.05.8/examples/stage4-timed-effect)演示读档后续算剩余时间，[背包技能与能量条](https://github.com/Zechariah0121/dst-mod-engineering/tree/v2026.12.05.8/examples/stage4-skill-resource-hud)演示一次点击怎样扣费并更新界面。[网页版怎样提供 Mod 文件](https://github.com/Zechariah0121/dst-mod-engineering/blob/v2026.12.05.8/references/web-chat.md)
@@ -59,7 +60,7 @@
 
 ## 代码
 
-[第一个 Mod](#第一个-mod) · [联机与存档](#联机与存档) · [修改原版与兼容其他 Mod](#修改原版与兼容其他-mod)
+[第一个 Mod](#第一个-mod) · [皮肤系统](#皮肤系统) · [联机与存档](#联机与存档) · [修改原版与兼容其他 Mod](#修改原版与兼容其他-mod)
 
 | 做哪类玩法 | 点击要做的东西 |
 | --- | --- |
@@ -78,6 +79,10 @@
 - [接入选人资源和人物外观](https://github.com/Zechariah0121/dst-mod-engineering/blob/v2026.12.05.8/references/character-and-equipment-art.md#新角色-mod-的资源接入) · [处理状态图、延迟补偿与预测](https://github.com/Zechariah0121/dst-mod-engineering/blob/v2026.12.05.8/references/player-prediction-stategraphs.md)
 
 - [角色换形态时要交接什么](https://github.com/Zechariah0121/dst-mod-engineering/blob/v2026.12.05.8/references/task-map.md#角色形态技能树与boss阶段) · [死亡和复活时重建角色徽章](https://github.com/Zechariah0121/dst-mod-engineering/blob/v2026.12.05.8/references/ui-actions-controls.md#徽章初次同步死亡与复活) · [保存与恢复角色自身数据的顺序](https://github.com/Zechariah0121/dst-mod-engineering/blob/v2026.12.05.8/references/lifecycle-save.md#保存签名与加载顺序)
+
+### 皮肤系统
+
+给自己 Mod 里的角色、物品和装备各做一款皮肤。角色从选人和衣柜换，物品从制作栏选外观，也可以用清洁扫把换回默认。示例涵盖地面、背包、手持和帽子佩戴的外观。[皮肤系统常用专题](https://github.com/Zechariah0121/dst-mod-engineering/blob/main/references/mod-skin-system.md) · [浏览模板源码](https://github.com/Zechariah0121/dst-mod-engineering/tree/main/examples/mod-skin-system) · [下载示例 Mod（ZIP）](https://github.com/Zechariah0121/dst-mod-engineering/raw/refs/heads/main/examples/mod-skin-system.zip)
 
 ### 技能
 

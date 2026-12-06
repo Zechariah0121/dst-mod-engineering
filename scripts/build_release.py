@@ -11,7 +11,7 @@ import tempfile
 import zipfile
 
 NAME = 'dst-mod-engineering'
-VERSION = 'v2026.12.05.8'
+VERSION = 'v2026.12.06.1'
 ARCHIVE = NAME + '.zip'
 CHECKSUMS = 'SHA256SUMS.txt'
 MANIFEST = 'RELEASE-MANIFEST.json'
@@ -34,6 +34,24 @@ MOD_EXAMPLES = (
     'examples/stage4-skill-resource-hud/scripts/s4hud_charge_values.lua',
     'examples/stage4-skill-resource-hud/scripts/s4hud_hud.lua',
 )
+# 皮肤模板只收这些自写文件和九组图集，避免把游戏资源或本机试次目录带入发行包。
+SKIN_SAMPLE_FILES = (
+    'LICENSE', 'README.md', 'BUILD-MANIFEST.json', 'modinfo.lua', 'modmain.lua',
+    'scripts/kbskin/data.lua', 'scripts/kbskin/install.lua', 'scripts/kbskin/visuals.lua',
+    'scripts/prefabs/kbskin_demo.lua', 'scripts/prefabs/kbskin_demo_items.lua',
+    'scripts/prefabs/kbskin_demo_skins.lua', 'source-art/palette.json',
+    'tools/build_icons.py', 'tools/check_contracts.py',
+)
+SKIN_SAMPLE_ATLASES = (
+    'bigportraits/kbskin_demo', 'bigportraits/kbskin_demo_none', 'bigportraits/kbskin_demo_mint',
+    'images/avatars/avatar_kbskin_demo', 'images/avatars/avatar_ghost_kbskin_demo',
+    'images/avatars/self_inspect_kbskin_demo', 'images/inventoryimages/kbskin_demo',
+    'images/map_icons/kbskin_demo', 'images/names_kbskin_demo',
+)
+SKIN_SAMPLE_FILES += tuple(atlas + ext for atlas in SKIN_SAMPLE_ATLASES for ext in ('.xml', '.tex'))
+SKIN_SAMPLE_FILES += tuple('source-art/generated/' + atlas.replace('/', '__') + '.png' for atlas in SKIN_SAMPLE_ATLASES)
+MOD_EXAMPLES += tuple('examples/mod-skin-system/' + name for name in SKIN_SAMPLE_FILES)
+MOD_EXAMPLES += ('references/images/mod-skin-system-character.webp', 'references/images/mod-skin-system-items.webp')
 SCRIPTS = ('dst_zip_tool.py', 'dst_mod_hooks.py', 'check_api.py', 'dst_modtest.py', 'source_payload.py', 'public_rebind.py', 'source_compatibility.py', 'catalog_fallback_policy.py', 'register_mechanisms.py', 'legacy_adapter.py', 'rebuild_knowledge.py', 'maintenance_support.py', 'build_release.py')
 SERVICE_FILES = ('LICENSE', 'README.md', 'config.example.json', 'dst_kb_cli.py', 'export_mcp_tools.py')
 SERVICE_DATA = ('dst-kb-service/dst_kb/contract_map.json',

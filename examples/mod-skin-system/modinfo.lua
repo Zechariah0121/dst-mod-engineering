@@ -1,0 +1,11 @@
+name = "自有免费皮肤示例"
+description = "原生选人、衣柜、制作选皮和清洁扫把接线示例。只提供本 Mod 的免费外观。世界造型引用游戏基础非库存资源；不是原创角色美术包。"
+author = "DST Engineering KB example"
+version = "0.1.0"
+api_version = 10
+dst_compatible = true
+dont_starve_compatible = false
+reign_of_giants_compatible = false
+all_clients_require_mod = true
+client_only_mod = false
+server_only_mod = false

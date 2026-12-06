@@ -5,7 +5,7 @@ description: 开发、设计、审查与验证《饥荒联机版》DST Mod；按
 
 # DST 模组工程
 
-`v2026.12.05.8` 提供 310 条登记知识（64 基础 + 13 Native AI + 110 Core + 123 机制研究）、77 篇可检索指南和 438 项机制 API 合同，配套开发脚本与只读 MCP。[安装](docs/install-and-use.md) · [公共读取](docs/public-reader.md) · [765779 源码适配](docs/version-765779.md) · [English](README.en.md)
+`v2026.12.06.1` 源码包提供 310 条登记知识（64 基础 + 13 Native AI + 110 Core + 123 机制研究）、78 篇可检索指南和 438 项机制 API 合同。新增的皮肤专题附自有角色、普通物品和装备的可运行示例。[安装](docs/install-and-use.md) · [公共读取](docs/public-reader.md) · [765779 源码适配](docs/version-765779.md) · [English](README.en.md)
 
 第一次做饥荒 Mod，或只知道玩家想看见什么时，可以从[玩家行为、游戏对象与代码](references/from-play-to-code.md)入手。[物品和关联怎样认回来](references/entity-identity.md)解释客机重见物品、世界重开，以及背包装着道具带伙伴下洞、只把道具投进海上大漩涡时各自会保留什么。
 
@@ -95,6 +95,7 @@ description: 开发、设计、审查与验证《饥荒联机版》DST Mod；按
 | 地图生成、布局、地皮、空间判定 | [worldgen-spatial.md](references/worldgen-spatial.md) |
 | TEX/XML、SCML、bank/build/symbol、编译资源 | [assets-animation.md](references/assets-animation.md) |
 | 角色换皮/拆件、手持装备、书籍外观与接入检查 | [character-and-equipment-art.md](references/character-and-equipment-art.md) |
+| 皮肤系统、Mod 角色选人和衣柜换装、物品与装备制作选皮、清洁扫把、外观存档 | [给自己的角色、物品和装备做皮肤](references/mod-skin-system.md) |
 | GIF/WebP 帧序列、旋转法阵、锚点与动画编译 | [animation-recipes.md](references/animation-recipes.md) |
 | DST Mod Tool 项目/脚本接口/预览 | [dst-mod-tool.md](references/dst-mod-tool.md) |
 | 音效、FMOD 与粒子 | [audio-particles.md](references/audio-particles.md) |
