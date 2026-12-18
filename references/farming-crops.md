@@ -56,7 +56,7 @@ farmsoildrinker 的两个回调分别提供有符号用水率和湿润状态变�
 
 普通作物进入 sprout、small、med 和 full 前执行压力检查点。它重新检查邻居、拥挤、季节、水分和营养，照料则通过动作回调改变当前阶段 happiness。检查点累计受压项后，把各项标记恢复成下一阶段的初始受压状态。
 
-自动照料现有作物时，调用其 `farmplanttendable:TendTo(doer)`。原版成功回调清除 happiness，组件随后关闭本阶段照料资格，下一生长阶段再开放。若只是想按当前规则照料，直接使用该入口即可。[EXP-FARM-002，FARM-S13～S19、S28](../knowledge/research/native-mechanisms/farming_crops-f18058848c00.json)
+自动照料现有作物时，调用其 `farmplanttendable:TendTo(doer)`。768513 的 `components/farmplanttendable.lua:2–25` 要求当前可照料、有回调且回调返回真值，才关闭本阶段资格并返回 true。其他路径没有成功返回。组件用 `AddOrRemoveTag` 同步 `tendable_farmplant`，单独修改标签不会替你执行回调。原版作物的成功回调清除 happiness 压力，下一生长阶段再开放照料。若只是想按当前规则照料，直接使用该入口即可。[EXP-FARM-002，FARM-S13～S19、S28](../knowledge/research/native-mechanisms/farming_crops-f18058848c00.json)
 
 产量相关改动需要区分三个时点。
 

@@ -77,6 +77,10 @@ end
 
 ## 保存沿用既有组件合同
 
+**旧档的补员还剩多久？** 768513 的 `prefabs/tallbirdnest.lua:174–186` 已给成年高脚鸟的出巢和补员接入 `worldsettingstimer`。旧档里的 `childspawner.timetonextregen` 即便被读回，也不会直接驱动外部计时。该巢没有调用 `WorldSettings_ChildSpawner_PreLoad`，不能保证沿用旧进度。
+
+移植自己的巢时核对 `components/childspawner.lua:197–207,444–447`、`worldsettingsutil.lua:71–85,97–121` 与 `components/worldsettingstimer.lua:192–198`。迁移函数按各自最大周期把秒数转成比例，而 `tuning.lua:1236–1237` 的高脚鸟出巢周期恰好是 0。不要把 0 当分母。分别处理立即出巢、正周期补员及暂停，已有外部记录时保留它。用只余一分钟的旧档与新建巢对照，读入后检查实际外部剩余时间，再次保存重开确认没有重置。
+
 外部孩子按 GUID 和 refs 保存，巢内保存数量，postpass 接回外部实体的 home 和监听，完整阶段复用 `EXP-SAVE-002`。回巢后的旧孩子已经移除，额外保存其表现对象、任务或闭包无法由这条计数合同自动恢复。来源 `NEST-S08`、`NEST-S10`，以及[保存与引用恢复](save-recovery-architecture.md)。
 
 当前 OnLoad 用 `saved_value or current_value` 恢复 spawning、regening 等标志。若某个自有可保存开关要求已存 false 覆盖构造 true，应在该功能真实的加载入口明确应用这个值。普通固定政策按当前场景重新启停即可，是否持久化开关由需求决定。来源 `NEST-S09`。

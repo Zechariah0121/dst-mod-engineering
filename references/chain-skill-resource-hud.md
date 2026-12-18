@@ -1,12 +1,14 @@
 # 背包技能、玩家资源与本地 HUD
 
-从主背包点一次 **Pulse Stone** 技能，由服务器在长动作提交时核对持有者和余额，再放出烟雾并只扣一次能量。余额属于该玩家的服务器组件。界面重新打开时，新 HUD 订阅自己的更新事件，立即读取已有余额，后续收到 dirty 再刷新。这条扣费路径有隔离专服实测，HUD 重建有 Lua 替身验证，远端实际显示和真人重连仍待实测。
+从主背包点一次 **Pulse Stone** 技能，由服务器在长动作提交时核对持有者和余额，再放出烟雾并只扣一次能量。余额属于该玩家的服务器组件。界面重新打开时，新 HUD 订阅自己的更新事件，立即读取已有余额，后续收到 dirty 再刷新。这条扣费路径有旧版隔离专服实测，HUD 重建有 Lua 替身验证，远端实际显示和真人重连仍待实测。
 
 示例限普通 Wilson 人形、主背包格、没有活动物品及修饰键的鼠标右键。能量上限 12、每次扣 4、没有自动恢复。服务器组件保存余额，进入幽灵模式后 HUD 隐藏，复活后读取原余额。
 
 - [完整示例 Mod](../examples/stage4-skill-resource-hud/)
 
 ## 从点击到扣费
+
+768513 的[动作阻断](ui-actions-controls.md#动作被整体阻断时还剩哪些入口)可以让技能在候选阶段就消失。进入远端预览时，`pre_remotebufferedaction` 也早于 `preview_cb`。只有服务端实际执行成功才能确认消费。当前鼠标发送与权威端重选入口分别为 `components/playercontroller.lua:5631–5652` 和 `components/inventory.lua:2268–2305`。烟雾 `small_puff` 属于[可复用的通用特效](core-lua-hooks.md#hook-选入口与保留原行为)，即使没有新的 `entity_spawned`，返回后仍要复验物品和余额。
 
 | 阶段 | 本例沿用的入口 | 验收时观察 |
 |---|---|---|
@@ -29,13 +31,13 @@
 - 客户端分类实体的 `OnEntityReplicated` 读原生 parent，挂接到对应玩家后发本地更新事件。字段变化用 dirty 通知同一个玩家。旧实体退出只清除自己仍持有的引用，避免覆盖新实例的快照。没有 parent 时本示例保持未就绪，沿用原版具名路径的附着边界。
 - 每个 `Controls` 实例向自己的 `top_root` 加一行 Text，先让文本实体订阅玩家事件，再立即读取当前值。联机主机可以从本地权威组件读取。HUD 先建时显示 `Charge: ...`，收到附着或 dirty 后重读。若分类实体先到，新 HUD 会直接显示当前值。
 - 初始幽灵状态从原版玩家 classified 读取，缺失时用玩家标签。后续 `Controls:SetGhostMode` 调用会刷新显示。关闭 HUD 时，`PlayerHud` 销毁子树，文本实例随 `Widget:Kill` 移除，事件订阅随实体清理。新 Controls 自己订阅并读取，旧文本实例无法继续更新。换角与无缝替身的余额转移仍需另行定义。
-- `OnSave` 只保存 `{ current = ... }`。`OnLoad` 校验数字有限并取整、钳位，再同步字段。旧档缺字段时保留组件初值。分类实体自身不写盘，读档时由组件重建。第三方 spawn hook 同步清槽时，示例复验后移除试建 FX 并拒绝收费。第三方回调抛错不属于事务保证，已发生的副作用不会自动撤回。
+- `OnSave` 只保存 `{ current = ... }`。`OnLoad` 校验数字有限并取整、钳位，再同步字段。旧档缺字段时保留组件初值。分类实体自身不写盘，读档时由组件重建。若本次实际构造触发的 hook 在返回前清了槽，示例会在返回后复验、移除仍有效的 FX 并拒绝收费。第三方回调抛错不属于事务保证，已发生的副作用不会自动撤回。
 
 [分类实体](../examples/stage4-skill-resource-hud/scripts/prefabs/s4hud_charge_classified.lua) · [本地文本控件](../examples/stage4-skill-resource-hud/scripts/s4hud_hud.lua)
 
 ## 原版来源和已知边界
 
-来源为安装归档 `762172`（Steam build `26474873`），`scripts.zip` SHA256 `733a0f7f97ace5a76aa5acee95405a6ec01697d93d844eeb4ecce7c001306980`。
+以下行号与原有测试对应旧版，来源为安装归档 `762172`（Steam build `26474873`），`scripts.zip` SHA256 `733a0f7f97ace5a76aa5acee95405a6ec01697d93d844eeb4ecce7c001306980`。
 
 - 鼠标输入和服务器重建位于 `widgets/invslot.lua:10–61,396–403`、`components/inventory_replica.lua:482–490`、`prefabs/inventory_classified.lua:901–922`、`components/playercontroller.lua:5565–5586,5753–5766`、`networkclientrpc.lua:725–740`、`components/inventory.lua:2259–2303`。
 - 动作提交和取消位于 `stategraphs/SGwilson_client.lua:3184–3233`、`stategraphs/SGwilson.lua:8359–8429`、`entityscript.lua:1588–1593,1679–1712` 与 `bufferedaction.lua:22–50`。

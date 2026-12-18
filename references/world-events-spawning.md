@@ -4,9 +4,13 @@
 
 简单阶段事件可以直接监听所需WorldState键。调整现有猎犬或蠕虫波时，可复用world已有的hounded。两条路线按功能选择，本指南的配置示例把该分片既有袭击改为项目提供的数据。
 
-本指南依据762172 / build26474873的静态源码，配套EXP-WEVENT-001～003。
+袭击示例依据 762172 / build26474873 的静态源码，配套 EXP-WEVENT-001～003。周期生成器的外部计时按 768513 核对。
 
 ## 简单阶段或周期事件
+
+**周期生成器恢复后别无条件调用 `SafeStart`。** 768513 的 `components/periodicspawner.lua:91–122` 使用“外部模式且外部计时不存在，或 `target_time == nil`”作为启动条件。外部模式通常没有内部 `target_time`，即使外部计时还在也可能再次启动。`Start` 先 `Stop`，所以余时可能被重置。
+
+使用 `worldsettingsutil.lua:278–323` 的接线时，按 `PeriodicSpawner_BaseTime` 检查外部计时是否已存在，等加载完成再决定是否补开。测试先记余时，连续触发两次恢复，再检查暂停状态、剩余时间和实际生成次数。高脚鸟巢的 [ChildSpawner 迁移](nests-population.md#保存沿用既有组件合同) 是另一套计时。
 
 已有N006-READY-F03、EXP-WORLD-001、EXP-LIFE-001/006与NC-N004-FINAL-07分别提供Hook、世界状态、事件/任务和Timer合同。需要“以后每次入夜发送一次自有业务事件”时，可以从这个短入口开始。
 

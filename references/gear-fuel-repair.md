@@ -2,11 +2,13 @@
 
 来源与 API 合同：[机制研究](../knowledge/research/native-mechanisms/gear_fuel_durability-c8a320d3367f.json)。
 
-按使用次数消耗的物品可用 `finiteuses`，按启用时间消耗的物品可用 `fueled`，按材料回复次数可用 `repairable` 与 `repairer`。护甲结算、冷却与装备槽位继续沿用已有[物品与维修](items-food-plants.md)、[战斗与冷却](combat-buffs-containers.md)中的入口。以下为 762172 / build 26474873 的静态接线说明，尚未运行游戏。
+按使用次数消耗的物品可用 `finiteuses`，按启用时间消耗的物品可用 `fueled`，按材料回复次数可用 `repairable` 与 `repairer`。护甲结算、冷却与装备槽位继续沿用已有[物品与维修](items-food-plants.md)、[战斗与冷却](combat-buffs-containers.md)中的入口。基础接线来自 762172 / build 26474873。热能工具按 768513 Lua 核对，以下不含新版游戏实测。
 
 次数与燃料基础合同复用 `ID-C01` 至 `ID-C04`，攻击磨损复用 `NC-N004-FINAL-01`，普通维修的请求、拒绝与材料消费复用 `BTR-P01/P02`，各自历史 Scope 和更正继续适用。本轮 `EXP-GEAR-001` 补装备耗能的具名生命周期，`EXP-GEAR-002` 补有限次数维修效果与可修标签。
 
 ## 按次数扣耐久
+
+**热能工具的温差单独算。** 768513 的 `components/fumaroletool.lua:33–35,121–133,152–156` 把攻击传作 `ACTIONS.ATTACK`，用作工具时先检查 `CanDoAction(action)`。有有效使用者、`efficientuser` 与动作时，按 `GetMultiplier(action) or 1` 乘 `heatonuse`。工具调用 `inventoryitem:AddTemperature`，带体温组件的使用者收到反向 `DoDelta`。测试时分开记动作、请求温差、两边实际温差和耐久扣量，不能从一个数倒推其余三个。
 
 在自有 prefab 的服务器分支中，分别设置上限与当前次数。以下示例从满次数开始，假设 `weapon` 已配置，常量和 `OnFinished` 由物品设计提供。
 

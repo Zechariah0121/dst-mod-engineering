@@ -1,5 +1,7 @@
 # 独立原版机制研究族
 
+查看 768513 适用结论请从[当前目录](../current/CATALOG.json)或 `run_kb.py review ID` 开始。下文的阶段和哈希描述历史登记，更新说明见[冬季盛宴适配](version-768513.md)。
+
 `knowledge/FAMILY-REGISTRY.json` 登记历史三族和 `native_mechanism`；`CATALOG.json` 的 file/pointer、状态和数量从该登记及其 hash 绑定的正文生成。历史 64/13/110 条身份保留，新增研究按实际登记验收。当前机制族 123 条，与历史三族合计 310 条，机制族的 `api_contracts` 共 438 项。下文的阶段记录保留各自新增范围。实际登记数量读目录 `counts`，合同数按该族登记记录逐项复算。
 
 机制研究为 `research/restricted/hold`；审阅绑定精确候选 SHA。来源引用提供限定归档的文件/范围定位与 hash，原生与动态依赖按条目 unknowns 保留。通用准入见[检索策略](../references/kb-retrieval.md)。

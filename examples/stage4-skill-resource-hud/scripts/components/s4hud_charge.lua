@@ -46,7 +46,7 @@ function Charge:TryPulse(act, getcharge)
         return false, "NOCHARGE"
     end
 
-    -- SpawnPrefab can dispatch entity_spawned hooks before it returns.
+    -- 新建会触发生成回调，复用烟雾未必触发。两条路返回后都要复验。
     self.casting = true
     local fx = SpawnPrefab("small_puff")
     if fx == nil then

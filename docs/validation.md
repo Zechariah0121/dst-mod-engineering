@@ -1,5 +1,9 @@
 # 验证记录与适用范围
 
+## v2026.12.19.1 社区版
+
+[本版记录](release-20261219.md)区分当前正文、历史来源恢复及离线案例。平台结果请按发行提交查看 [Tool checks](https://github.com/Zechariah0121/dst-mod-engineering/actions/workflows/ci.yml)。
+
 本页保留历史验证证据，供追溯专题结论；其中的版本、样本和数量只适用于对应记录。最新发行的检查结果见 [Releases](https://github.com/Zechariah0121/dst-mod-engineering/releases)，自行复查见 [维护指南](maintainers.md)。
 
 ## v2026.11.12.1：实用专题与工程建议审核

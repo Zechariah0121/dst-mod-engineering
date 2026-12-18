@@ -31,7 +31,7 @@
 
 示例使用两个无美术、无交互的网络prefab，伤害目标基础值10。把示例目录放入隔离游戏的mods目录并启用。运行时通过服务器入口创建和调用。项目接入时，把下面的施加调用放在已有的权威动作或事件内，并传入项目决定的倍率和时长。源码可直接查看。[Mod信息](../examples/stage4-timed-effect/modinfo.lua) · [登记入口](../examples/stage4-timed-effect/modmain.lua) · [两个prefab](../examples/stage4-timed-effect/scripts/prefabs/stage4_timed_damage.lua) · [完整效果逻辑](../examples/stage4-timed-effect/scripts/stage4_timed_damage.lua)
 
-在隔离世界的服务器Lua控制台运行下面一行，可看到普通伤害从15恢复到10。60秒和1.5为演示值。手动提前取消可调用 `source:StopTimedEffect()`。
+在隔离世界的服务器Lua控制台运行下面一行，可看到普通伤害从15恢复到10。60秒和1.5为演示值。这里的 `source` 是本次命令的局部变量。要测主动取消，可在同一行的 `TheWorld:DoTaskInTime(61, ...)` 之前插入 `TheWorld:DoTaskInTime(5, function() source:StopTimedEffect() print(attacker.components.combat:CalcDamage(victim)) end);`，观察第 5 秒的伤害。重开后需按下文重新找到实体，不能沿用旧变量。
 
 ```lua
 local source = assert(SpawnPrefab("stage4_timed_damage_source")); local attacker = assert(SpawnPrefab("stage4_timed_damage_target")); local victim = assert(SpawnPrefab("stage4_timed_damage_target")); assert(source:StartTimedEffect(attacker, 1.5, 60)); print(attacker.components.combat:CalcDamage(victim)); TheWorld:DoTaskInTime(61, function() print(attacker.components.combat:CalcDamage(victim)); source:Remove(); attacker:Remove(); victim:Remove() end)

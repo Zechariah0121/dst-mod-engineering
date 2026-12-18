@@ -6,7 +6,7 @@
 
 适用于维护普通猪人变形，或研究同实体两态生物如何接线。范围排除 `pigguard`、`moonpig`、`frankenpig`、寄生复活、全部 Boss、技能树和世界生成。自有生物的阈值、持续时间、保血、死亡和取消政策需要按项目确定。
 
-1. 从 `knowledge/CATALOG.json` 按 ID 的 `file` 和 `pointer` 读取 `EXP-CHAIN-STAGE-001`，先读 Scope、三轴状态、unknowns，再读 claims 和实际 API。该条保持 `research/restricted/hold`，显式 Reviewer 读取。
+1. 从 `current/CATALOG.json` 按 ID 的 `file` 和 `pointer` 读取 `EXP-CHAIN-STAGE-001`，先读 Scope、三轴状态、unknowns，再读 claims 和实际 API。该条保持 `research/restricted/hold`，可通过默认公共读取查阅。
 2. 涉及换树和行为抢占时，定向补读 `EXP-AI-001`、`EXP-AI-003`、`EXP-AI-008`。它们分别负责 Brain 安装/重建、Priority 重评和 combat 至攻击 SG 的通用部分。
 3. 涉及动画中断、SG 实例或入态数据时补读 `NC-N003-INT-05`、`NC-N003-INT-07`。Core 保持原 Coding HOLD，历史 Scope 和来源版本继续保留。
 4. 涉及组件卸载、任务和实体移除时补读 `EXP-LIFE-005`、`EXP-LIFE-006`、`EXP-LIFE-008`。涉及保存分发时补读 `EXP-SAVE-001`。
@@ -17,6 +17,8 @@
 按任务补读角色、Brain 与 SG、生物 AI、生命周期与保存，以及登记知识的检索规则。[角色、Brain 与 SG](characters-brains-stategraphs.md) · [生物 AI](creature-ai-practical.md) · [生命周期与保存](lifecycle-save.md) · [知识检索](kb-retrieval.md)
 
 ## 权威状态与实际消费者
+
+排查普通猪人为什么没有躲开第二个玩家时，另看 768513 的 `brains/pigbrain.lua:279–285,359–372`。这两处逃跑行为通过 `getfn` 调 `FindClosestPlayer`。`behaviours/runaway.lua:118–149` 只复验返回的这个目标是否有效、在范围内并符合可选的 `shouldrunfn`。如果它被拒绝，这次不会自动改选另一个人。下文变形链和实测范围仍按上面标明的版本。
 
 | 内容 | 所有者与消费点 |
 |---|---|
@@ -109,4 +111,4 @@ end)
 
 旧示例在Mod环境直接读取 `TheWorld` 的通过结论已撤回，当前内嵌代码使用回调时的 `GLOBAL.TheWorld`，与实际运行文件SHA绑定。研究登记继续为 `runtime_verified=false`。远端显示、原生动画/物理观察、死亡、满月、transform期间到期、跨分片及第三方组合仍待验；本次恢复检查不证明受伤werepig在所有组件加载顺序下保血，也不覆盖攻击中换SG的motor清理。
 
-每项来源的文件 SHA、行范围和按 UTF-8 `splitlines` 后 LF 拼接且无尾换行计算的范围 SHA，均随最终登记记录 `EXP-CHAIN-STAGE-001` 的 `source_references` 保存。通过包内 `knowledge/CATALOG.json` 中该 ID 的 `file` 和 `pointer` 可到达这些公开来源定位。静态研究结论和替身结果各按本节范围使用。
+每项来源的文件 SHA、行范围和按 UTF-8 `splitlines` 后 LF 拼接且无尾换行计算的范围 SHA，均随 `current/native_mechanism.json` 的 `sources` 保存，阅读 `EXP-CHAIN-STAGE-001` 时返回对应的 `source_references`。通过包内 `current/CATALOG.json` 中该 ID 的 `file` 和 `pointer` 可到达这些公开来源定位。静态研究结论和替身结果各按本节范围使用。

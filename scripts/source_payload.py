@@ -351,11 +351,52 @@ def variants(raw):
                 yield mode + trim, candidate
 
 
+HEALTH_768513 = '1ffcacbac544eb38d2b01331e4cf134090639423b51e48dde33ee0ada77f48de'
+HEALTH_759671 = '918695e24c82005106428e2b74e853a9b22208b971161fba935f4d9bc50a040d'
+
+
+def recover_historical_health(slot, sources):
+    # 只补必需的两段旧证据。新版 health.lua 的玩家条件和判空分支不能算作旧版命中。
+    if (slot.get('kind') != 'strict_knowledge_excerpt' or not slot.get('required_for_knowledge_shape')
+            or slot['encoding'] != 'utf8'):
+        return None, None
+    for row in slot['coordinates']:
+        start, end = row['line_start'], row['line_end']
+        if (row['source_file'] != 'scripts/components/health.lua'
+                or row['expected_file_sha256'] != HEALTH_759671
+                or (start, end) not in ((1, 108), (565, 649))):
+            continue
+        for index, full in sources.candidates(row['source_file']):
+            if sha(full) != HEALTH_768513:
+                continue
+            # 按新版行号从后往前撤销三处差异。仅在内存中还原，先校验整个旧文件。
+            lines = full.splitlines(keepends=True)
+            lines[616] = lines[616].replace(b'self.nonlethal_pct and ', b'', 1)
+            lines[97:102] = [line[4:] for line in lines[98:101]]
+            lines.insert(74, lines[73].split(b' = ', 1)[0] + b'time = 0\n')
+            if sha(b''.join(lines)) != HEALTH_759671:
+                raise ValueError('Historical health.lua reconstruction failed its file commitment')
+            for mode, raw in variants(b''.join(lines[start - 1:end])):
+                if len(raw) != slot['content_bytes'] or sha(raw) != slot['content_sha256']:
+                    continue
+                value = raw.decode('utf-8')
+                if digest(value) != slot['original_json_value_sha256']:
+                    raise ValueError('Historical health.lua excerpt failed its JSON commitment')
+                return value, {'source_input_index': index, 'source_file': row['source_file'],
+                    'provided_file_sha256': HEALTH_768513, 'expected_original_file_sha256': HEALTH_759671,
+                    'provided_whole_file_equals_original': False,
+                    'match_basis': 'RECONSTRUCTED_HISTORICAL_FILE_AND_RANGE',
+                    'historical_line_start': start, 'historical_line_end': end,
+                    'line_transform': mode, 'content_sha256': slot['content_sha256']}
+    return None, None
+
+
 def recover(slot, sources, cache=None):
     """Recover only bytes whose SHA and length equal the original payload slot."""
     cache = {} if cache is None else cache
     key = (slot['content_sha256'], slot['content_bytes'], digest(slot['coordinates']),
-           slot['encoding'], slot['original_json_value_sha256'])
+           slot['encoding'], slot['original_json_value_sha256'], slot.get('kind'),
+           slot.get('required_for_knowledge_shape'))
     if key in cache:
         value, evidence = cache[key]
         if value is not None:
@@ -395,8 +436,9 @@ def recover(slot, sources, cache=None):
                             'line_transform': mode, 'content_sha256': expected}
                         cache[key] = (value, evidence)
                         return value, evidence
-    cache[key] = (None, None)
-    return None, None
+    # 所有明确提供的原件优先，缺口才尝试有版本约束的还原。
+    cache[key] = recover_historical_health(slot, sources)
+    return cache[key]
 
 
 def hydrate(root, recipe, source_inputs, output_root=None, write=True):

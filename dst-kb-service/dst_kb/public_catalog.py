@@ -3,7 +3,7 @@ import hashlib
 import json
 import math
 from collections import Counter
-from functools import cached_property
+from functools import cached_property, lru_cache
 from pathlib import PurePosixPath
 import re
 import sys
@@ -56,23 +56,32 @@ def encoded(value):
     return json.dumps(value, ensure_ascii=False).encode('utf-8')
 
 
+@lru_cache(maxsize=8192)
+def _identifier_parts(term):
+    variants = [term.lower()]
+    for part in re.split(r'[_.:-]+', term):
+        if not part:
+            continue
+        variants.append(part.lower())
+        split = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1 \2', part)
+        split = re.sub(r'([a-z0-9])([A-Z])', r'\1 \2', split)
+        variants.extend(split.lower().split())
+    return tuple(dict.fromkeys(variants))
+
+
 def token_sequence(value):
     # Keep case until identifier boundaries have been recovered. Lowercasing
     # first erases distinctions such as QueueManager -> queue + manager.
     raw = re.findall(r'[A-Za-z0-9_][A-Za-z0-9_.:-]*|[\u3400-\u9fff]+', value)
     terms = []
     for term in raw:
-        variants = [term.lower()]
-        for part in re.split(r'[_.:-]+', term):
-            if not part:
-                continue
-            variants.append(part.lower())
-            split = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1 \2', part)
-            split = re.sub(r'([a-z0-9])([A-Z])', r'\1 \2', split)
-            variants.extend(split.lower().split())
-        terms.extend(dict.fromkeys(variants))
-    return [t for term in terms for t in
-               ([term[i:i + 2] for i in range(len(term) - 1)] if re.match(r'[\u3400-\u9fff]', term) and len(term) > 2 else [term])]
+        if term.isascii():
+            terms.extend(_identifier_parts(term))
+        elif len(term) > 2:
+            terms.extend(term[i:i + 2] for i in range(len(term) - 1))
+        else:
+            terms.append(term)
+    return terms
 
 
 def tokens(value):
@@ -131,7 +140,8 @@ class CatalogRanker:
                       'question': record.get('engineering_question', ''),
                       'body': json.dumps(record, ensure_ascii=False)}
             counts = {key: Counter(token_sequence(value)) for key, value in fields.items()}
-            self.documents[row['id']] = {'counts': counts, 'title': fields['title'].strip().lower(),
+            self.documents[row['id']] = {'counts': counts, 'lengths': {k: sum(v.values()) for k, v in counts.items()},
+                'title': fields['title'].strip().lower(),
                 'aliases': {value.strip().lower() for value in aliases},
                 'keywords': {value.strip().lower() for value in keywords}, 'identities': identities,
                 'leaves': {re.split(r'[.:]', value)[-1] for value in identities}}
@@ -164,7 +174,7 @@ class CatalogRanker:
                         2 if query in doc['keywords'] else 0)
             relevance = 0
             for field, counts in doc['counts'].items():
-                length = sum(counts.values())
+                length = doc['lengths'][field]
                 norm = 1.2 * (0.25 + 0.75 * length / self.average_lengths[field])
                 for term in terms:
                     frequency = counts.get(term, 0)
@@ -181,7 +191,7 @@ class PublicCatalog(Server):
     tools = TOOLS
     instructions = INSTRUCTIONS
 
-    def __init__(self, root):
+    def __init__(self, root, *, current=False):
         super().__init__(package_root=root)
         self.root = self.package_root / 'knowledge'
         try:
@@ -192,17 +202,21 @@ class PublicCatalog(Server):
             self.family_registry = family_registry.load(self.root, self.read_file)
             if self.family_registry is not None:
                 family_registry.validate_catalog(self.root, self.read_file('CATALOG.json'), self.family_registry)
-            self.mechanisms = native_mechanism.load(self.root, self.family_registry)
+            self.mechanisms = {} if current else native_mechanism.load(self.root, self.family_registry)
             if self.family_registry is None and (len(self.rows) != 187 or len({row['id'] for row in self.rows}) != 187):
                 raise KBError('PUBLIC_PACKAGE_CHANGED', 'Expected 187 unique catalog IDs')
             self.records = {}
             self.search_text = {}
-            for row in self.rows:
-                record = at(self.read_file(row['file']), row['pointer'])
-                if record['id'] != row['id']:
-                    raise KBError('PUBLIC_PACKAGE_CHANGED', 'Catalog pointer identity mismatch')
-                self.records[row['id']] = record
-                self.search_text[row['id']] = json.dumps(record, ensure_ascii=False).lower()
+            if current:
+                from .community import load_current
+                load_current(self)
+            else:
+                for row in self.rows:
+                    record = at(self.read_file(row['file']), row['pointer'])
+                    if record['id'] != row['id']:
+                        raise KBError('PUBLIC_PACKAGE_CHANGED', 'Catalog pointer identity mismatch')
+                    self.records[row['id']] = record
+                    self.search_text[row['id']] = json.dumps(record, ensure_ascii=False).lower()
             self._ranking_rows = self.rows
             self.corrections = [{key: claim.get(key) for key in ('id', 'status', 'superseded_by')}
                                 for claim in self.read_file('data/claims.json')['claims']
@@ -257,6 +271,9 @@ class PublicCatalog(Server):
         record = self.records[identifier]
         value = at(record, pointer)
         row = next(row for row in self.rows if row['id'] == identifier)
+        if hasattr(self, 'current_files'):
+            from .community import verify_session
+            verify_session(self, row['file'])
         result = self.boundary() | {'purpose': 'review', 'entry': row, 'pointer': pointer,
                     'scope': record.get('scope', record.get('scope_text')),
                     'evidence_strength': record.get('evidence_strength', record.get('evidence_level')),
@@ -297,7 +314,7 @@ class PublicCatalog(Server):
 
 
 def main(root, command, tool_name=None, arguments=None, fallback_notice=None):
-    server = PublicCatalog(root)
+    server = PublicCatalog(root, current=True)
     server.availability_fallback = fallback_notice
     if fallback_notice:
         server.instructions += ' Availability fallback: ' + json.dumps(fallback_notice, ensure_ascii=False)

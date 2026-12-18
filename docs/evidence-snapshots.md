@@ -1,5 +1,7 @@
 # 独立来源证据快照
 
+快照比较的是输入来源和历史登记。当前正文按[现版目录](../current/CATALOG.json)定位，普通阅读无需准备快照。
+
 `python -B -X utf8 prepare_sources.py --source <scripts.zip>` 保持原命令兼容。完整来源继续通过原水合、重绑定和校验流程建立 runtime；必需摘录失配时返回 `PARTIAL_EVIDENCE_PREPARED`，单独激活证据元数据，不启动或替换完整服务，不把模板 slots 送进服务。
 
 快照在 `cache/evidence/snapshots/<sha256>.json`；内容先完整写入并核对，再原子替换 `cache/evidence/active.json`。旧快照和完整 runtime 均保留，失败的构建或激活不删除旧内容。该目录属于私有缓存，不发布。runtime 与证据有独立指针；证据快照从不宣称完整 runtime 已激活，完整运行入口继续核验自己的 manifest 与来源身份。

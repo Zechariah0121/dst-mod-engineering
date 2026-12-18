@@ -12,7 +12,7 @@ from pathlib import Path
 from .config import KBError
 from .public_catalog import IDENTITY, PublicCatalog, at, tokens
 from .public_guides import GuideContext, fit_guide_context, guide_bytes, registered_guide_files
-from . import review_reader, native_mechanism
+from . import community, review_reader, native_mechanism
 from .mcp_server import TOOLS as LEGACY_TOOLS, tool, STR, check_arguments
 
 LEGACY_SOURCE_LOCATOR = re.compile(r'/sources/[0-9]+/locator_structured/[0-9]+')
@@ -20,7 +20,8 @@ SEARCH_READING_TARGET = 16000
 SEARCH_READING_GAP = 'NO_COMPLETE_RELEVANT_OBJECT_WITHIN_SEARCH_BUDGET'
 
 INSTRUCTIONS = ('Read-only current-package DST knowledge. Default search_kb, get_entry and '
-    'lookup_api read public knowledge without source preparation. Search returns complete '
+    'lookup_api read maintained community content without source preparation. Read a claim '
+    'by its exact ID or follow a related guide. Search returns complete '
     'relevant original objects with their Scope, corrections and evidence state; follow '
     'get_entry continuations unchanged. Guides are navigation companions, not canonical '
     'records. Research/HOLD and source-version boundaries remain binding. Reading grants '
@@ -31,8 +32,8 @@ INSTRUCTIONS = ('Read-only current-package DST knowledge. Default search_kb, get
 TOOLS = copy.deepcopy(LEGACY_TOOLS)
 PUBLIC_DESCRIPTIONS = {
     'search_kb': 'Discover current public knowledge across four families and registered task guides. Default reviewer reading returns relevant complete original body objects with Scope, corrections and independent source state. Guide excerpts include their headings and authored verification notes where available. Explicit projection=coding or mode=coding retains legacy admission. scope_logic combines supported explicit filters.',
-    'get_entry': 'Read complete public review objects by default, including for current-package decision or reviewer views. Follow each continuation unchanged or select a record-relative JSON pointer. Explicit view=evidence lists source references through the prepared service, even with purpose=review. Use resolve_evidence for one reference; evidence manifests take no pointer or cursor. Explicit coding or source_epoch retains legacy source checks and admission.',
-    'lookup_api': 'Navigate authored API identities across all families by default. Qualified identities match their complete owner; bare names group symbol/owner/file/visibility without merging file-local and exported identities. Supports require("module").field. Followup.kind identifies a source locator, behavior contract or other registered identity; navigation does not establish a public API or current behavior.',
+    'get_entry': 'Read a record, guide or exact mechanism claim ID. A claim ID selects its parent and whole claim. Follow continuations unchanged or use a parent ID and record-relative JSON pointer. Explicit view=evidence lists historical source references through the prepared service, even with purpose=review. Use resolve_evidence for one reference. Explicit coding or source_epoch retains legacy source checks and admission.',
+    'lookup_api': 'Find declared API identities. Qualified names match their owner. Bare names group by symbol, owner, file and visibility. Supports require("module").field. Follow followup to a source locator or contract. A retired name may have a migration link with zero exact matches. Navigation does not establish public visibility or behavior.',
     'get_context_bundle': 'Select public knowledge and guide body objects for a task, preserving Scope and evidence limits. Guide excerpts include their headings and authored verification notes where available. compact/normal/deep bound the whole response at 16000/32000/64000 bytes. Default reviewer uses current public package; explicit coding uses legacy admission.',
 }
 for spec in TOOLS:
@@ -85,7 +86,7 @@ class PublicReader(PublicCatalog):
     instructions = INSTRUCTIONS
 
     def __init__(self, root):
-        super().__init__(root)
+        super().__init__(root, current=True)
         self.package_root = Path(root).resolve()
         self.registrations = {r['id']: r for r in self.rows}
         self.guides = {}
@@ -99,10 +100,27 @@ class PublicReader(PublicCatalog):
             self.records[identifier] = record
             self.registrations[identifier] = {'id': identifier, 'title': record['title'], 'family': 'guide', 'file': name, 'pointer': '', 'canonical': False}
         self._ranking_rows = list(self.registrations.values())
+        self.related = {}
+        for guide in self.guides:
+            # 双向链接只依据已登记的指南正文中明写的条目编号。
+            mentions = re.findall(r'(?<![\w-])[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?![\w-])',
+                                  '\n'.join(self.records[guide]['sections']), flags=re.ASCII)
+            for key in dict.fromkeys(mentions):
+                key = self.claim_ids.get(key, (key,))[0]
+                if key in self.records and key not in self.related.get(guide, []):
+                    self.related.setdefault(key, []).append(guide)
+                    self.related.setdefault(guide, []).append(key)
         self.legacy = None
-        self.api_rows = []
+        self._apis = None
+
+    @property
+    def api_rows(self):
+        if self._apis is not None:
+            return self._apis
+        self._apis = []
         for row in self.rows:
             self._index_apis(self.records[row['id']], row, '')
+        return self._apis
 
     def _index_apis(self, node, row, pointer):
         if isinstance(node, dict):
@@ -118,7 +136,7 @@ class PublicReader(PublicCatalog):
             if typed_identity:
                 identity = native_mechanism.api_identity(node | {'source_file': source_file})
                 if identity:
-                    self.api_rows.append(identity | {'id': row['id'], 'family': row['family'], 'pointer': pointer})
+                    self._apis.append(identity | {'id': row['id'], 'family': row['family'], 'pointer': pointer})
             for key in ('symbol', 'function', 'signature'):
                 if key == 'symbol' and typed_identity:
                     continue
@@ -128,7 +146,7 @@ class PublicReader(PublicCatalog):
                 match = IDENTITY.fullmatch(value.strip())
                 if match:
                     symbol = match[1]
-                    self.api_rows.append({'id': row['id'], 'family': row['family'], 'symbol': symbol,
+                    self._apis.append({'id': row['id'], 'family': row['family'], 'symbol': symbol,
                         'owner': node.get('owner', re.split(r'[.:][^.:]+$', symbol)[0] if re.search(r'[.:]', symbol) else None),
                         'source_file': source_file,
                         'visibility': node.get('visibility', 'NOT_RECORDED'),
@@ -140,7 +158,8 @@ class PublicReader(PublicCatalog):
                 self._index_apis(value, row, pointer + '/' + str(i))
 
     def boundary(self):
-        return {'service_mode': 'public_reader', 'coding_context_delivered': False,
+        return {'service_mode': 'public_reader', 'game_version': self.game_version,
+                'historical_source_epoch': '759671', 'coding_context_delivered': False,
                 'runtime_validation_performed': False}
 
     def assessment(self, identifier):
@@ -183,13 +202,17 @@ class PublicReader(PublicCatalog):
             'sources': sources,
             'source_details': {'snapshot_id': state.get('snapshot_id'), 'pointer': '/sources',
                 'fingerprint_encoding': 'json.dumps(ensure_ascii=False, sort_keys=True) UTF-8 SHA256'},
-            'snapshot_status': state.get('status'),
+            'snapshot_status': state.get('status'), 'compared_to': 'historical_record',
             'status': ('NOT_ASSESSED' if not references else 'PARTIAL' if any(r.get('status') in
                 ('CHANGED_UNKNOWN', 'MISSING', 'UNKNOWN') for r in references) else 'COMPLETE'),
             'references': references,
             'runtime_game_verified': False}
 
     def read(self, identifier, pointer='', cursor='', maximum=24000, *, view=None):
+        if identifier in self.claim_ids:
+            if pointer:
+                raise KBError('INVALID_ARGUMENT', 'Use either a claim ID or a parent ID with a pointer')
+            identifier, pointer = self.claim_ids[identifier]
         if identifier not in self.records:
             raise KBError('INVALID_ID', 'Unknown registered knowledge or guide ID')
         record = self.records[identifier]
@@ -200,10 +223,7 @@ class PublicReader(PublicCatalog):
             if raw is None or hashlib.sha256(raw).hexdigest() != guide['sha256']:
                 raise KBError('PUBLIC_PACKAGE_CHANGED', 'Guide changed during this reader session')
         else:
-            # Reject a changed canonical file even if it was cached at startup.
-            raw = (self.root / row['file']).read_bytes()
-            if hashlib.sha256(raw).hexdigest() != self.files[row['file']]['sha256']:
-                raise KBError('PUBLIC_PACKAGE_CHANGED', 'Registered public file changed')
+            community.verify_session(self, row['file'])
         family = family_name(row['family'])
         context = {'entry_registration': row, 'scope': record.get('scope', record.get('scope_text')),
             'source_input_assessment': self.assessment(identifier),
@@ -218,6 +238,11 @@ class PublicReader(PublicCatalog):
             context['source_locators'] = record.get('sources', [])
         if identifier in self.guides:
             context['guide_sha256'] = self.guides[identifier]['sha256']
+        else:
+            context['historical_record'] = record['historical_record']
+            context['edition_game_version'] = self.game_version
+        if identifier in self.related:
+            context['related_ids'] = self.related[identifier][:6]
         # All stored local reference metadata is available in the whole record;
         # attach selected mechanism references rather than every global source.
         if identifier in self.mechanisms:
@@ -225,6 +250,14 @@ class PublicReader(PublicCatalog):
             context.update({key: document[key] for key in ('limitations', 'source_epoch', 'archive_sha256') if key in document})
             refs = native_mechanism.local_refs(at(record, review_reader.owner_pointer(record, family, pointer)))
             context['source_references'] = [r for r in self.mechanisms[identifier]['document']['source_references'] if r['id'] in refs]
+        elif record.get('evidence_refs'):
+            owner = review_reader.owner_pointer(record, family, pointer)
+            selected = at(record, owner)
+            keys = record['evidence_refs']
+            if owner.startswith('/claims/') and isinstance(selected, dict):
+                keys = selected.get('evidence_refs', [])
+            context['archive_sha256'] = self.archive_sha256
+            context['source_references'] = [self.references[identifier][ref] for ref in keys]
         return review_reader.read(record, family, context, pointer, cursor, maximum, view=view)
 
     def _corrections(self, record):
@@ -262,9 +295,11 @@ class PublicReader(PublicCatalog):
         # A response binds one fully verified snapshot. Revalidate on the next
         # request, never trust mtimes or carry source verification across calls.
         self._request_assessment_cache = []
+        self._checked_files = set()
         try:
             return self._call(name, args)
         finally:
+            del self._checked_files
             del self._request_assessment_cache
 
     def _search_reading(self, row, terms, maximum):
@@ -326,7 +361,11 @@ class PublicReader(PublicCatalog):
                 limit, maximum = {'compact': (5, 16000), 'normal': (8, 32000), 'deep': (12, 64000)}[args.get('budget', 'normal')]
             if not 1 <= limit <= 30:
                 raise KBError('INVALID_ARGUMENT', 'top_k must be 1..30')
-            rows = self.ranker.rank(query)
+            claim = self.claim_ids.get(query.strip())
+            if claim:
+                rows = [self.registrations[claim[0]] | {'matched_pointer': claim[1]}]
+            else:
+                rows = self.ranker.rank(query)
             selected_filters = {k: v for k, v in args.items() if k in supported_filters and v}
             def matches(row):
                 record = self.records[row['id']]
@@ -344,10 +383,14 @@ class PublicReader(PublicCatalog):
             terms = tokens(query)
             for row in rows[:limit]:
                 identifier = row['id']
-                delivered = self._search_reading(row, terms, SEARCH_READING_TARGET)
+                delivered = (self.read(identifier, claim[1], maximum=maximum - 1500) if claim
+                             else self._search_reading(row, terms, SEARCH_READING_TARGET))
+                if delivered and not delivered.get('objects'):
+                    delivered = None
                 selected = {'entry': row, 'reading': delivered,
                     'gap': None if delivered else SEARCH_READING_GAP,
-                    'followup': {'tool': 'get_entry', 'arguments': {'id': identifier, 'projection': 'reviewer', 'max_bytes': 64000}}}
+                    'followup': {'tool': 'get_entry', 'arguments': {'id': identifier, 'projection': 'reviewer', 'max_bytes': 64000}
+                                 | ({'pointer': claim[1]} if claim else {})}}
                 results.append(selected)
             payload = self.boundary() | {'query': query, 'results': results, 'total_matches': len(rows),
                 'ranking': 'shared_field_weighted_bm25', 'projection': 'reviewer', 'max_bytes': maximum}
@@ -371,7 +414,7 @@ class PublicReader(PublicCatalog):
             # 保留已经交付的正文，再按排名用剩余预算补读此前放不下的原对象。
             for selected in results:
                 gap = selected['gap']
-                if gap is None:
+                if gap is None or claim:
                     continue
                 # reading 的旧值与 gap 的新值都是 null，大小抵消。
                 gap_bytes = review_reader.size(gap)
@@ -421,6 +464,18 @@ class PublicReader(PublicCatalog):
             'results': [r for group in list(groups.values())[:limit] for r in group['records']],
             'contract_status': 'NAVIGATION_ONLY_USE_FOLLOWUP'}
         maximum = args.get('max_bytes', 24000)
+        # 文件局部函数和字段迁移只给出处，不能伪造成同名可调用 API。
+        if not hits and args.get('family', 'all') == 'all' and not any(
+                args.get(k) for k in ('source_file', 'identity_kind', 'owner')):
+            moved = {
+                'startfx': ('DoStartLocalFx', 'EXP-RENDER-INDIRECT-FX-001', '/api_contracts/1'),
+                'inst._wormdigestionsound': ('inst.player_classified.wormdigestionsound',
+                                            'NC-N002-FINAL-04', '/claims/17'),
+            }.get(symbol)
+            if moved:
+                new, key, pointer = moved
+                payload['migration'] = {'current_name': new, 'tool': 'get_entry',
+                                        'arguments': {'id': key, 'pointer': pointer}}
         # Groups stay whole; never split same-identity records or visibility.
         while review_reader.size(payload) > maximum and payload['groups']:
             payload['groups'].pop()

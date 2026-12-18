@@ -142,18 +142,18 @@ modimport("main/prefabs.lua")
 
 ## 来源定位与后续维护
 
-本篇基于仓库 `5729af7` 的参考与案例；核对的 ZIP SHA256 为 `fb94157f7c7728eff7c898816683ee323d9a7a6141d18c88ad95685ab5c93d76`，来源身份为 761239/build26335394。N 编号是本文证据导航，历史证据按原范围使用。
+以下 N 编号按 768513 的 `scripts.zip` 静态核对，归档 SHA256 为 `8148f737cd9d55018de3008fba8fd1c27fd0337e8c152a7c945472e318805590`。历史案例与运行验证保留各自版本。
 
 | 证据 | scripts.zip 成员与1起闭区间 | 本文采用的事实 |
 |---|---|---|
 | N01 | `scripts/mods.lua:301–315,374–406,539–545` | modimport绑定env执行且丢弃返回；前端与世界入口分开 |
 | N02 | `scripts/entityscript.lua:632–684` | 构造组件返回后写components，再调ComponentPostInit；移除组件通知OnRemoveFromEntity |
-| N03 | `scripts/prefabs/player_common.lua:2537–2539,2611–2615,2924–2926` | 角色工厂common在SetPristine前，客端返回后才执行master |
+| N03 | `scripts/prefabs/player_common.lua:2538–2539,2612–2616,2925–2926` | 角色工厂common在SetPristine前，客端返回后才执行master |
 | N04 | `scripts/entityreplica.lua:74–85` | construction tags循环建立replica后调用OnEntityReplicated，仅Lua局部顺序 |
 | N05 | `scripts/entityscript.lua:1312–1348` | 普通监听直接调用；SG事件有immediate与入队分支 |
 | N06 | `scripts/stategraph.lua:529–599,661–704,733–758` | 切态新建statemem；局部dt消费者与外层GetTime/睡眠请求 |
 | N07 | `scripts/bufferedaction.lua:22–46,104–110` | Do先IsValid后action.fn；按结果回调；Fail没有已有效果回滚逻辑 |
-| N08 | `scripts/entityscript.lua:1730–1757,1964–2014` | 实体移除清监听/任务及通知；保存加载按pairs调用组件后prefab，postpass独立 |
+| N08 | `scripts/entityscript.lua:1738–1805,1936–2022` | 实体移除清监听/任务及通知；保存加载按pairs调用组件后prefab，postpass独立 |
 | N09 | `scripts/components/timer.lua:6–12,31–49,122–147` | timer保存剩余时间与paused，加载时停旧任务再重建；仅此组件范例 |
 
 各整文件 SHA256 如下；文末范围供源码定位，完整哈希审计由维护者保存。
@@ -161,8 +161,8 @@ modimport("main/prefabs.lua")
 | 成员 | SHA256 |
 |---|---|
 | `scripts/mods.lua` | `4fc1f9760c6aa44bb113e07bbf8931326dbd496f12d8e28276627bbdf3291f17` |
-| `scripts/entityscript.lua` | `9dce0787ffeacefc3c7017ae041ba8408b25ca9344aea25d979945feef6b4cac` |
-| `scripts/prefabs/player_common.lua` | `6e84df1d245195fb81c8d0af6ae3167ad4930a00fa5a4198a52083c22fb8a287` |
+| `scripts/entityscript.lua` | `5b5d34252dcb7730b0295c85738463c2f18d6526cc3838654a2dab55ac583d5e` |
+| `scripts/prefabs/player_common.lua` | `5cbfa5ee8f6ff9244e11162e987f9d01e6349aceac3e74bf8846661cfbc3136a` |
 | `scripts/entityreplica.lua` | `c53ab2da6e1d10d4e8dae834337418aacea5e6656975141ab8278167d4e6ae5c` |
 | `scripts/stategraph.lua` | `714a86523d5f0855ce00884f009053fc64392a4a86edd0c0b515e0e42ea8ecc8` |
 | `scripts/bufferedaction.lua` | `82514b46f1fd771094ca41c17645dc98c871a5de998df6b83251db7be67e9f34` |
@@ -170,6 +170,6 @@ modimport("main/prefabs.lua")
 
 源码更新后按声明、调用方和退出/加载分支逐项复核，流程见[源码维护](../docs/source-compatibility.md)。露露案例保留自身运行身份。
 
-深化接入按问题选择：[事件与 Replica 生命周期](event-replica-lifecycle.md)、[组件与任务归属](component-task-ownership.md)、[保存与恢复架构](save-recovery-architecture.md)。这些专题依据 762172 的独立研究，原文中的 761239 证据身份保持不变。
+深化接入按问题选择：[事件与 Replica 生命周期](event-replica-lifecycle.md)、[组件与任务归属](component-task-ownership.md)、[保存与恢复架构](save-recovery-architecture.md)。这些专题保留各自标明的历史验证范围。
 
 从一次可取消交互贯穿输入、预测、业务结果与退出，见[动作接入指南](action-lifecycle-architecture.md)。

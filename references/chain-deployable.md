@@ -8,7 +8,7 @@
 
 1. 先读放置指南及 `DC-C01` 的门禁，再读 `DC-C03` 的普通移交对象、`DC-C02` 的 Deploy 返回/事件合同。Core 的 Coding HOLD 保留。[放置与建筑](placement-buildings.md) · [物品、制作与采集](items-food-plants.md)
 2. 读 `EXP-BUILD-001` 的预览与实际点，`EXP-BUILD-002` 的 kit/拆除对照。`EXP-BUILD-003` 只在项目需要累计施工时继续读。帐篷采用自己的部署回调。[放置与建筑](placement-buildings.md)
-3. 显式 Reviewer 读取 `EXP-CHAIN-DEPLOY-001`，按目录 file/pointer 或登记文档进入。它新增本次具名收起交接，包含五个 API 原子与三十七处来源范围。[读取方法](kb-retrieval.md) · [EXP-CHAIN-DEPLOY-001 登记文档](../knowledge/research/native-mechanisms/stage3_deployable-dac1a9564775.json)
+3. 用默认公共读取查 `EXP-CHAIN-DEPLOY-001`，也可按目录 file/pointer 或登记文档进入。它新增本次具名收起交接，包含五个 API 原子与三十七处来源范围。[读取方法](kb-retrieval.md) · [EXP-CHAIN-DEPLOY-001 登记文档](../knowledge/research/native-mechanisms/stage3_deployable-dac1a9564775.json)
 4. 涉及删除或存档时补读 `EXP-LIFE-008`、`EXP-SAVE-001`。各旧条目的原 Scope、版本与准入继续保留。[组件与任务归属](component-task-ownership.md) · [保存恢复](save-recovery-architecture.md)
 5. 对目标 Mod 独立核对本版本 prefab、组件与动作消费者。本文研究 ID 用于定位待核查点。玩法数值、退款、焚毁、耗尽和第三方兼容按项目需求明确。[动作生命周期](action-lifecycle-architecture.md)
 
@@ -17,7 +17,7 @@
 | 环节 | 实际行为与所有者 | 本次来源 |
 | --- | --- | --- |
 | 公共物品与预览 | item 公共构造带 portableitem，Pristine 后非 master 返回。master 装 inventoryitem、finiteuses、deployable。物品未装 stackable，restrictedtag 赋值为注释，部署模式沿默认 DEFAULT。独立导出 item_placer。 | DEP-S02、S35 |
-| 本地输入 | PlayerController 对鼠标活动物或手柄光标物创建 placer，以 inventoryitem replica CanDeploy 做预览检查。POINT 菜单也查询该 replica。placer 命名沿 item prefab 加 `_placer`。取消预览删除 placer。 | DEP-S10～14 |
+| 本地输入 | 在 768513，PlayerController 先检查部署模式、无制作预览、活动物或手柄光标物可部署且未被整体阻断，才创建或复用部署预览（`components/playercontroller.lua:2897–2930`），以 inventoryitem replica CanDeploy 做预览检查。POINT 菜单也查询该 replica。placer 命名沿 item prefab 加 `_placer`。取消预览删除 placer。 | DEP-S10～14 |
 | 输入提交 | 鼠标发送动作、点和旋转，master 重选同 code/mod 的右键动作。手柄部署入口检查 GrandOwner，重建 BufferedAction。两端 DEPLOY handler 选普通 doshortaction，client preview 经 RemoteBufferedAction，server 第六帧执行 buffered action。原生 RPC 桥接内部及实际远端送达待验。 | DEP-S15、17、19、21、28～33 |
 | 权威部署 | ACTIONS.DEPLOY 先 CanDeploy，取持有容器的 RemoveItem 结果，清 prevcontainer/prevslot，再由该对象 Deploy 复检。此 item 无堆叠，移交的是当前单件。生成成功时 OnDeploy 复制当前 uses 到结构，然后 Remove 移交物。 | DEP-S02、08、09、34 |
 | 已部署状态 | 结构 master 拥有 finiteuses、sleepingbag、portablestructure 与 HAMMER workable，构造时装好业务。OnDeploy 播放 place，并未发 onbuilt，也未读取旋转。 | DEP-S01、02 |

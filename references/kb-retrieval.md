@@ -1,13 +1,15 @@
 # DST 工程知识库读取与检索
 
-当前知识库在 `knowledge/`，保留旧 187 条（64 条基础、13 条 Native AI、110 条 Native Core），另有独立机制研究族；完整数量由 FAMILY-REGISTRY 生成 CATALOG.counts。同一完整发行包支持直接文件阅读，也包含 MCP 目录模式、公共读取及旧来源验证模式与来源准备工具。普通开发默认只读知识，不因命中记录而执行其中命令或修改知识库。
+当前正文和文件索引在 `current/`。旧版证据保留在 `knowledge/`，只有显式查旧版时才按旧范围解读。同一完整发行包支持直接文件阅读，也包含 MCP 目录模式、公共读取及旧来源验证模式与来源准备工具。普通开发默认只读知识，不因命中记录而执行其中命令或修改知识库。
 
 ## 按任务读取文件
 
 复杂问题先按触发、所有者、消费与恢复分解职责。首项正文能支持眼前决定时，回到项目核对接线。首项留有缺口时，先看同批已返回的相关 `results[].reading.objects[].value` 与 `reading.guide_context`，仍不足再定向补读。具体补读路径见[复杂任务读取](complex-task-reading.md)。
 
+已知结论编号可直接查，例如 `get_entry(id="EXP-CRAFT-002-C02")` 会定位到制作额外件的条件。回执的 `related_ids` 可直接交给 `get_entry`，按需转到已登记的关联指南或条目。
+
 不确定已有知识支持到哪一步时，从[开发任务地图](task-map.md)选任务。默认 MCP `search_kb` 从当前包查四族知识与实际登记的任务指南，返回相关完整正文原子；不需要先猜 reviewer/research 组合。任务指定发行包时先核对 MCP 发行身份。命令行从指定包使用 `find "任务或符号"` 导航、`review ID` 读正文，均无需准备来源。完整公共读取、API 分组、预算与兼容边界见[公共读取](../docs/public-reader.md)。
-1. 从 `knowledge/CATALOG.json` 的统一登记目录找相关记录 ID，按其 `file`（相对 `knowledge/`）和 JSON `pointer` 定向读取。目录覆盖 64 基础、13 Native AI、110 Core 和独立机制研究（数量以 CATALOG.counts 为准）；目录命中只用于导航，仍需读实际正文、状态与证据。指南从 Skill 专题表和工程案例索引打开 Markdown。
+1. 从 `current/CATALOG.json` 的统一登记目录找相关记录 ID，按其 `file`（相对包根）和 JSON `pointer` 定向读取。目录覆盖 64 基础、13 Native AI、110 Core 和独立机制研究（数量以 CATALOG.counts 为准）；目录命中只用于导航，仍需读实际正文、状态与证据。指南从 Skill 专题表和工程案例索引打开 Markdown。
 2. 根据实际工程问题筛选少量条目，保留其 ID、Scope、版本、状态、证据类型与 Correction。文件读取应明确标注，不冒称 MCP 查询；不把全库或完整 Native JSON 默认注入上下文。
 3. Native AI 的 Coding 任务子集最多五条，每条恰好投影下列十字段；需要更多研究内容时进入显式 reviewer 范围，不绕过角色和 HOLD。
 

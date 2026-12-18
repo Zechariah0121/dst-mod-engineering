@@ -11,7 +11,8 @@ import tempfile
 import zipfile
 
 NAME = 'dst-mod-engineering'
-VERSION = 'v2026.12.06.2'
+VERSION = 'v2026.12.19.1'
+CURRENT = ('legacy', 'native_ai', 'native_core', 'native_mechanism')
 ARCHIVE = NAME + '.zip'
 CHECKSUMS = 'SHA256SUMS.txt'
 MANIFEST = 'RELEASE-MANIFEST.json'
@@ -52,7 +53,7 @@ SKIN_SAMPLE_FILES += tuple(atlas + ext for atlas in SKIN_SAMPLE_ATLASES for ext 
 SKIN_SAMPLE_FILES += tuple('source-art/generated/' + atlas.replace('/', '__') + '.png' for atlas in SKIN_SAMPLE_ATLASES)
 MOD_EXAMPLES += tuple('examples/mod-skin-system/' + name for name in SKIN_SAMPLE_FILES)
 MOD_EXAMPLES += ('references/images/mod-skin-system-character.webp', 'references/images/mod-skin-system-items.webp')
-SCRIPTS = ('dst_zip_tool.py', 'dst_mod_hooks.py', 'check_api.py', 'dst_modtest.py', 'source_payload.py', 'public_rebind.py', 'source_compatibility.py', 'catalog_fallback_policy.py', 'register_mechanisms.py', 'legacy_adapter.py', 'rebuild_knowledge.py', 'maintenance_support.py', 'build_release.py')
+SCRIPTS = ('dst_zip_tool.py', 'dst_mod_hooks.py', 'check_api.py', 'dst_modtest.py', 'source_payload.py', 'public_rebind.py', 'source_compatibility.py', 'catalog_fallback_policy.py', 'register_mechanisms.py', 'legacy_adapter.py', 'rebuild_knowledge.py', 'maintenance_support.py', 'build_release.py', 'check_current_sources.py')
 SERVICE_FILES = ('LICENSE', 'README.md', 'config.example.json', 'dst_kb_cli.py', 'export_mcp_tools.py')
 SERVICE_DATA = ('dst-kb-service/dst_kb/contract_map.json',
                 'dst-kb-service/dst_kb/source_identity_map.json',
@@ -164,6 +165,24 @@ def source_files(root):
     for row in entries:
         if 'knowledge/' + row['file'] not in inputs:
             raise ValueError('Catalog points outside packaged knowledge: ' + row['file'])
+    # 新版正文只从四个声明的文件取。封存目录继续按自己的清单验收。
+    target = epochs['source_input_targets'][-1]
+    current_rows = []
+    registered = {r['id']: r for r in entries}
+    for family in CURRENT:
+        name = 'current/' + family + '.json'
+        add(name)
+        document = json.loads(inputs[name])
+        if (document['format'] != 'dst-community/1'
+                or any(document[key] != target[key] for key in ('game_version', 'archive_sha256'))
+                or sorted(r['id'] for r in document['entries']) != sorted(
+                    r['id'] for r in entries if r['family'] == family)):
+            raise ValueError('Current knowledge version or registration mismatch: ' + name)
+        for index, row in enumerate(document['entries']):
+            current_rows.append(registered[row['id']] | {
+                'title': row['title'], 'file': name, 'pointer': '/entries/' + str(index)})
+    # 目录只从发行正文生成，避免读入本地缓存或未登记的文件。
+    inputs['current/CATALOG.json'] = json_bytes({'entries': current_rows, 'game_version': target['game_version']})
     return dict(sorted(inputs.items()))
 
 
@@ -184,6 +203,7 @@ def make_outputs(root):
                 'knowledge_records': len(json.loads(inputs['knowledge/CATALOG.json'])['entries']),
                 'knowledge_families': {family: sum(row['family'] == family for row in json.loads(inputs['knowledge/CATALOG.json'])['entries']) for family in sorted({row['family'] for row in json.loads(inputs['knowledge/CATALOG.json'])['entries']})},
                 'source_epoch': '759671',
+                'game_version': json.loads(inputs['current/legacy.json'])['game_version'],
                 'files': {name: {'sha256': sha(data), 'bytes': len(data)} for name, data in inputs.items()}}
     files = {NAME + '/' + name: data for name, data in inputs.items()}
     files[NAME + '/' + MANIFEST] = json_bytes(manifest)
@@ -278,13 +298,27 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument('--out', type=Path)
-    parser.add_argument('--check', action='store_true', help='Compare only; do not write')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--check', action='store_true', help='Compare only; do not write')
+    mode.add_argument('--refresh', action='store_true', help='Update tracked catalog and release manifest only')
     args = parser.parse_args(argv)
     try:
         output = output_path(args.source, args.out or args.source / 'dist/release')
         expected = make_outputs(args.source)
+        if args.refresh:
+            with zipfile.ZipFile(io.BytesIO(expected[ARCHIVE])) as package:
+                for name in ('current/CATALOG.json', MANIFEST):
+                    path = regular_path(args.source / name)
+                    path.write_bytes(package.read(NAME + '/' + name))
+            print('Updated current catalog and release manifest.')
+            return 0
         if args.check:
             differences = check_outputs(output, expected)
+            with zipfile.ZipFile(io.BytesIO(expected[ARCHIVE])) as package:
+                for name in ('current/CATALOG.json', MANIFEST):
+                    path = regular_path(args.source / name)
+                    if not path.is_file() or path.read_bytes() != package.read(NAME + '/' + name):
+                        differences.append('Tracked file differs: ' + name)
             print('\n'.join(differences) if differences else 'Complete release is current.')
             return 1 if differences else 0
         write_outputs(output, expected)

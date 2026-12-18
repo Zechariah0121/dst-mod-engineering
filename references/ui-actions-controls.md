@@ -49,6 +49,16 @@
 
 ## 动作完整调用链
 
+### 动作被整体阻断时还剩哪些入口
+
+在 768513，`playeractionpicker:PushBlockAllActionsFilter(source, reason)` 会压入一项，优先于普通优先级过滤器。用同一个来源实体和原因调用 `PopBlockAllActionsFilter`，从末尾只移除一次匹配。外部实体被移除时有解绑回调，玩家自己作来源时需要主动配对。两个装备都在阻断时，只卸一件应继续阻断。
+
+首次进入阻断并且有本地 HUD 时会关闭已开的法术轮盘、阻止制作、取消 AOE 瞄准和制作放置。最后一项退出才解除制作限制。用 `IsBlockingAllActions()` 查当前状态，监听 `blockallactions` 的布尔变化刷新界面。这里没有替自定义 RPC 做权限校验。
+
+`GetInventoryActions` 留了一个例外。物品有容器 Replica、没有 `portablestorage` 标签、服务器未暂停，才会考虑收集候选。若类型是 `hand_inv`，还必须已装备。若收到了 `RUMMAGE`，只留下这一个动作，设置 `options.instant = true`。普通背包技能不会借此放行。查 `components/playeractionpicker.lua:26–39,62–148,330–358`、`widgets/controls.lua:1044–1083`。
+
+### 对照动作候选与实际执行
+
 组件动作收集 → BufferedAction → 角色 ActionHandler → SG 状态 → 客户端 `PerformPreviewBufferedAction`/服务器 `PerformBufferedAction` → Action.fn → 组件业务。逐段查源，不只改菜单或 Action.fn。
 
 **鼠标拿着东西，右键点不了。** 先对上物品 prefab 和栏位。鼠标拖起的物品从 `GetActiveItem()` 读，角色手部装备从 `GetEquippedItem(EQUIPSLOTS.HANDS)` 读。普通世界右键时，活动物品指空地走 `POINT`，指可选中的普通生物走 `USEITEM`。活动格空时，右键普通实体才检查手部装备的 `EQUIPPED`。用同一物品分别点近处可用空地和普通生物，每次先确认物品仍在原栏位，没选中最终右键动作时游戏可能把活动物品退回。依次看客机的最终右键、权威端重建和执行，进入业务回调后再查持有、落点、距离与扣件。普通 `USEITEM` 的动作带 `target`，`GetActionPoint()` 可以是 nil。作者可以选择在执行时读有效目标的当前位置，也可以指定点击时的固定坐标，后者要让输入保留该点并在服务端验证。特殊平台、容器和动作覆盖看原版选择器对应分支。见 763928 的 `scripts/components/playeractionpicker.lua:84–101,417–437,558–579`、`scripts/components/playercontroller.lua:5008–5030,5092–5123`、`scripts/bufferedaction.lua:90–101`。
@@ -81,11 +91,11 @@ upvalue 是函数捕获的词法局部变量，可能是数据而不只是函数
 
 ## 当前源码检索入口与验证
 
-- `widgets/widget.lua:1-44,56-62,325-342,530-558`：inst、时间、Kill、跟随鼠标和缩放。
+- `widgets/widget.lua:1–44,56–62,325–342,385–410,530–558`：inst、时间、Kill、跟随鼠标和缩放。
 - `widgets/statusdisplays.lua:SetGhostMode`；`prefabs/player_classified.lua:OnGhostModeDirty`；`prefabs/player_common.lua:SetGhostMode`：ghost HUD。
 - `input.lua:AddKeyDownHandler/AddControlHandler`；`widgets/redux/templates.lua`：输入与模板。
 - `entityscript.lua:PerformPreviewBufferedAction/PerformBufferedAction`；`components/playercontroller.lua:GetGroundUseAction/RemoteBufferedAction`；`stategraphs/SGwilson_client.lua`：预测链。
-- `prefabs/abigail_flower.lua:311-358`；`components/aoespell.lua:11-70`；`components/spellbook.lua:80-105`；`componentactions.lua:1990-2017`：轮盘、权限和动作注册。
+- `prefabs/abigail_flower.lua:311-358`；`components/aoespell.lua:11–68`；`components/spellbook.lua:80-105`；`componentactions.lua:2037–2073,2952–2968`：轮盘、权限和动作注册。
 
 Lua 契约测试可验证调用顺序、清理和 preview 回调次数；不能证明实际传输或动画。发布前按改动覆盖主机/远端、预测开关、重连/幽灵进入、鼠标/手柄、窗口与 HUD scale、目标在动画中被删、服务器拒绝和重复打开关闭。
 

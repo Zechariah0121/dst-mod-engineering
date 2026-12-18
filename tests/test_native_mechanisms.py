@@ -42,7 +42,9 @@ class ResearchReadTests(unittest.TestCase):
     def test_historical_facts_scope_governance_and_ids_are_preserved(self):
         expected={
             'data/entries.json':'a22a2f274823cc7bc50c28a5ee10805cdfbbde70279627fba496d7dc1e08a1c6',
-            'data/native001/canonical-native001-ai-knowledge.json':'bcf097f94cc98aeb27a0c00a8d455cb4c70a5beafa40729047480eff839c846a',
+            # 两个推荐步骤同步匿名化，保留其余正文与原版证据。
+            'data/native001/canonical-native001-ai-knowledge.json':'3858e1aa5fa41b3148f25f49714b95672492c7dc94ad9c8f3a43fa026d5edb74',
+            'data/native001/canonical-native001-research-map.json':'94e790beeb3c734218b55feb24bb1c313c7954a316e68ac0b8655838e403013b',
         }
         for name,digest in expected.items():self.assertEqual(sha((ROOT/'knowledge'/name).read_bytes()),digest,name)
         registry=families.load(ROOT/'knowledge')

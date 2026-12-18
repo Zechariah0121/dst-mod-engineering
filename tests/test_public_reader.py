@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / 'dst-kb-service'))
 sys.path.insert(0, str(ROOT))
 from dst_kb.public_reader import PublicReader
 from dst_kb.public_guides import GuideContext, registered_guide_files
-from dst_kb.public_catalog import tokens
+from dst_kb.public_catalog import PublicCatalog, tokens
 from dst_kb.mcp_server import Server
 from dst_kb.config import KBError
 from dst_kb.service import Service
@@ -504,14 +504,17 @@ class PublicReaderTests(unittest.TestCase):
         service.epoch_context = None
         service.loaded_signature = 'evidence-dispatch-fixture'
         service.ready = Mock()
-        service._mechanisms = lambda: self.reader.mechanisms
+        # 此测试模拟显式证据请求，数据库应装载原始归档的 32 处引用。
+        archived = PublicCatalog(ROOT)
+        self.addCleanup(archived.close)
+        service._mechanisms = lambda: archived.mechanisms
         service.db = sqlite3.connect(':memory:')
         self.addCleanup(service.db.close)
         service.db.execute('CREATE TABLE entries(id TEXT, type TEXT, json TEXT)')
         service.db.execute('CREATE TABLE meta(key TEXT, value TEXT)')
         for identifier, entry_type in [('DC-C01', nativecore.TYPE), ('EXP-FISH-001', native_mechanism.TYPE)]:
             service.db.execute('INSERT INTO entries VALUES (?, ?, ?)',
-                               (identifier, entry_type, json.dumps(self.reader.records[identifier])))
+                               (identifier, entry_type, json.dumps(archived.records[identifier])))
 
         def dispatch(name, args):
             return getattr(service, name)(**args)
@@ -561,8 +564,8 @@ class PublicReaderTests(unittest.TestCase):
         state = {'status': 'PARTIAL', 'snapshot_id': 'a' * 64,
                  'sources': [{'archive_sha256': 'b' * 64, 'kind': 'ZIP',
                               'source_input_index': 0, 'observed_files': {}}],
-                 'references': [{'reference_id': 'ID-C03:fixture-source-status', 'status': 'UNKNOWN',
-                                 'affected_entry_ids': ['ID-C03']}]}
+                 'references': [{'reference_id': f'ID-C03:fixture-source-status-{i}', 'status': 'UNKNOWN',
+                                 'affected_entry_ids': ['ID-C03']} for i in range(160)]}
         with patch('dst_kb.evidence_snapshot.active_assessment', return_value=None):
             empty = self.reader.call('search_kb', args)['results'][0]['reading']
         with patch('dst_kb.evidence_snapshot.active_assessment', return_value=state):
@@ -575,7 +578,7 @@ class PublicReaderTests(unittest.TestCase):
         self.assertEqual(direct['scope'], empty['scope'])
         self.assertEqual(direct['source_input_assessment']['status'], 'PARTIAL')
         self.assertEqual(direct['source_input_assessment']['references'],
-                         [{'reference_id': 'ID-C03:fixture-source-status', 'status': 'UNKNOWN'}])
+                         [{k: ref[k] for k in ('reference_id', 'status')} for ref in state['references']])
         self.assertLessEqual(review_reader.size(result), result['max_bytes'])
 
     def test_large_search_reading_never_evicts_previously_delivered_bodies(self):
@@ -585,7 +588,7 @@ class PublicReaderTests(unittest.TestCase):
                    'guide:references/gear-fuel-repair.md']
         rows = [self.reader.registrations[k] for k in row_ids]
         original = self.reader.records[identifier]
-        large_claim = original['claims'][3] | {'observation': '完整原对象' * 2700}
+        large_claim = original['claims'][3] | {'observation': '完整原对象' * 3500}
         large_record = original | {'claims': [large_claim]}
         with patch.dict(self.reader.records, {identifier: large_record}), \
              patch('dst_kb.evidence_snapshot.active_assessment', return_value=None), \
@@ -605,7 +608,11 @@ class PublicReaderTests(unittest.TestCase):
         self.assertLessEqual(review_reader.size(multiple), multiple['max_bytes'])
 
     def test_compact_reuses_remaining_budget_when_top_body_with_scope_cannot_fit(self):
-        with patch('dst_kb.evidence_snapshot.active_assessment', return_value=None):
+        # 让明确的长范围触发预算分支，避免依赖某一版正文的恰好长度。
+        original = self.reader.records['ID-C03']
+        fixture = original | {'scope': original['scope'] | {'bounds': '补充范围' * 1500}}
+        with patch.dict(self.reader.records, {'ID-C03': fixture}), \
+             patch('dst_kb.evidence_snapshot.active_assessment', return_value=None):
             args = {'task_description': FUEL_NOTIFICATION_QUESTION, 'budget': 'compact'}
             result = self.reader.call('get_context_bundle', args)
             top, second = result['results'][:2]

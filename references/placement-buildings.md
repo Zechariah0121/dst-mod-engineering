@@ -18,6 +18,8 @@
 
 ## 让预览和实际落点使用同一几何规则
 
+**没有预览时先查外层条件。** 768513 的 `components/playercontroller.lua:2897–2930` 先取手柄光标物或鼠标活动物。仅当部署模式开启、没有配方 placer、物品 Replica 可部署且 `IsBlockingAllActions()` 为假时，才进入物品预览分支。否则调用 `CancelDeployPlacement()`。此时即使落点合法也看不到预览，不要先放宽服务端的地形检查。
+
 1. 在 prefab 模块按既有环境 `require "prefabutil"`，导出 `MakePlacer(...)` 返回的预览 Prefab。按 DC-C01 接配方 placer 名或物品部署 placer 名。该工厂提供本地非持久预览。
 2. 配方预览的 testfn 调 builder replica 的 CanBuildAtPoint。物品预览的 testfn 调 inventoryitem replica 的 CanDeploy，同时接鼠标阻挡结果。主机部署再运行 Deployable:CanDeploy。
 3. 常规显示变化放 MakePlacer 的 postinit_fn 与 placer 的既有回调。需要吸附时，在 onupdatetransform 更新预览位置，并给 override_build_point_fn 返回对应提交点。配方鼠标、手柄提交以及普通物品 DoAction 都有读取该 override 的消费者。

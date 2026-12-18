@@ -4,6 +4,8 @@
 
 ## 区分文件、定义与实例
 
+同一实体可服务多次播放。768513 中 `fx.lua` 登记的通用特效可以[复用已有代理](core-lua-hooks.md#hook-选入口与保留原行为)。按次创建的业务状态要由施法者或技能实例持有，不能假定每次 `SpawnPrefab` 都会重新执行构造函数。
+
 `Prefab(name, fn, assets, deps)` 是注册信息，`fn()` 创建的是 EntityScript 实例，通常变量名为 `inst`。一个文件可返回多个 Prefab；临时 UI 或本地实体也可通过 `CreateEntity` 创建，不必拥有可持久化 Prefab。
 
 `PrefabFiles = { "my_mod_items" }` 对应 `scripts/prefabs/my_mod_items.lua`。该文件可以返回 `Prefab("my_mod_item_a", ...)`、`Prefab("my_mod_item_b", ...)`。文件名和注册名没有“三者必须相同”的约束；错误日志 `Error loading file prefabs/...` 首先检查文件路径、大小写、语法及加载链。
@@ -54,6 +56,8 @@ return Prefab("my_mod_example_item", fn, assets)
 客户端需要的函数/初始 netvar 必须能在客户端创建阶段获得；“写在 SetPristine 之前”不是同步所有 Lua 字段或所有渲染调用的魔法。动态视觉由网络状态驱动客户端回调；具体引擎方法是否同步要查同类原版使用并实测。
 
 ## 添加组件与 API 审核
+
+例如 768513 的 `components/floater.lua:65–73` 中，`SetIsObstacle()` 会关水花，把起伏比例设为 0，并在权威端移除两项着水监听。它没有替你创建碰撞体。需要阻挡船只或角色时，另查 prefab 的 Physics 与碰撞设置。
 
 `inst:AddComponent("my_mod_counter")` 会 `require("components/my_mod_counter")` 并实例化。返回 Class 即可，不必把组件加到 PrefabFiles。组件构造器执行时 `self.inst.components.my_mod_counter` 还未写入，且其他依赖组件不一定已添加；使用 `self` 或在明确的初始化阶段连接依赖。
 

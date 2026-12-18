@@ -8,6 +8,8 @@
 
 ## 角色工厂与生命周期
 
+在 768513 的 `prefabs/player_common.lua:2538–2539,2612–2616,2925–2926`，`common_postinit` 先于 `SetPristine`，`master_postinit` 在客机返回之后。角色自身需要两端创建的字段可在前者声明，资源扣减与存盘放权威组件。只给本人看的数值可参照[独立 classified 和本地 HUD](chain-skill-resource-hud.md#余额怎么到-hud)，不要在公共构造里假设 `ThePlayer` 和 HUD 已就绪。
+
 注册 `PrefabFiles` 和 `AddModCharacter(name, gender, modes)`，角色 Prefab 使用 `require("prefabs/player_common")` 返回的工厂。性别参数是语法/代词分类；`PLURAL` 是复数类别，不是“双性”，`SECRET` 也不是原版建议的性别枚举。
 
 ```lua
@@ -101,6 +103,8 @@ Brain 的行为节点选择目标
 - 测试要保证实体醒着且在可活动地形；休眠实体没动不能证明 AI 补丁失败。至少验证正常启动、停止重启、休眠唤醒和目标移除。
 
 ## 移动速度、跟随与骑乘
+
+768513 的 `behaviours/follow.lua:27–33,148–152,166–170` 允许把 `canrun` 传成接收跟随者实例的函数。返回真是允许跑动，实际仍看距离和状态。`behaviours/chaseandattack.lua:88` 的 `walk` 刚好相反，取值后取反再交给 `GoToPoint`。切换疲劳、负重等条件时让这两个回调读取同一份状态，避免把同一个布尔直接传给两处。
 
 按 762172 的[移动与关系研究](../knowledge/research/native-mechanisms/movement_relationships-e27b088ade4f.json)核对参数、状态写入和原版消费者。
 

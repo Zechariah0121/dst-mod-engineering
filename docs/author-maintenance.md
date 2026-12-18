@@ -1,5 +1,7 @@
 # 作者材料维护与离线重建
 
+面向日常开发者的当前正文在 `current/`。修改后用 `python -B scripts/build_release.py --refresh` 生成目录和发行清单。下文介绍的是 `knowledge/` 的历史登记与证据维护，两者分别核对。
+
 统一入口是 `python -B -X utf8 scripts/rebuild_knowledge.py`。它读取显式基线与修改副本，输出可审阅的派生物和机器可消费的待复核清单。默认不修改活动知识包；只有下述明确的已审阅身份修复选项会更新限定的活动映射和承诺。不安装或发布。
 
 ```powershell

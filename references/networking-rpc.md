@@ -65,7 +65,7 @@ end)
 
 762172 的[分片通信研究 EXP-WORLD-002](../knowledge/research/native-mechanisms/world_shard-452de4ff6dd7.json)补充了 handler 的实际身份：同名重复注册会追加 handler 并替换名字映射，旧 ID 表保留 namespace/id，仍可解析到旧 handler；已入队记录直接保存原 fn。`GetShardModRPC` 返回表本身，命名空间缺失可直接报错。
 
-发送入口正常返回 nil；`DeactivateWorld` 还可把全局发送符号替换为空函数。排错时沿登记、发送、接收队列和实际 handler 分段观察，发送返回不表示目标分片已执行业务。Lua 层参数转交与引擎内部编码分别核对。
+发送入口正常返回 nil。768513 的 `gamelogic.lua:693–701` 在首次停用世界时先调用 `DisableRPCSending()`，随后才发 `deactivateworld`。`networkclientrpc.lua:2032–2039` 已把发往服务器、客机和其他分片的全局发送函数换成空函数。别把唯一一次进度交接留到这个事件里。可恢复的进度由负责分片先保存，重连后按记录核对。排错时沿登记、发送、接收队列和实际 handler 分段观察，发送返回不表示目标分片已执行业务。Lua 层参数转交与引擎内部编码分别核对。
 
 ## 服务端必须重新验请求
 
@@ -77,19 +77,19 @@ end)
 
 ## 最小验证与检索
 
-按本次协议改动选择静态、契约、专服与真实远端检查，覆盖受影响的两端声明、调用签名、handler 输入与拒绝路径、消费规则和权威组件。延迟、重连、后来加入与跨 shard 按实际复制和请求生命周期选取。直接在 Lua 中调用 handler 不证明 RPC 传输、实体映射或 UI。
+可按[联机排查清单](multiplayer-checklist.md)先确定故障发生在哪一端。按本次协议改动选择静态、契约、专服与真实远端检查，覆盖受影响的两端声明、调用签名、handler 输入与拒绝路径、消费规则和权威组件。延迟、重连、后来加入与跨 shard 按实际复制和请求生命周期选取。直接在 Lua 中调用 handler 不证明 RPC 传输、实体映射或 UI。
 
 当前源码检索入口（相对已核对的 scripts 根目录）：
 
 - `netvars.lua:29-79`：声明一致、dirty 双端、set_local、状态与事件。
-- `entityscript.lua:610-645`；`entityreplica.lua:34-83`：主组件/Replica 构造及复制回调。
-- `networkclientrpc.lua:1725-1768,1834-1977`：队列、签名、注册 ID、namespace、发送封装。
+- `entityscript.lua:632–669`；`entityreplica.lua:34-83`：主组件/Replica 构造及复制回调。
+- `networkclientrpc.lua:1759–1833,1869–2013`：队列、签名、注册 ID、namespace、发送封装。
 - `modutil.lua:852-916`：Mod API 注入和 legacy 表说明。
-- `prefabs/player_classified.lua:815-823,1208,1314`：dirty 加初始同步的原版例子。
+- `prefabs/player_classified.lua:815–823,1226,1333,1608`：dirty 加初始同步的原版例子。
 
-## 759671：玩家 classified 上的吞食声音状态
+## 玩家 classified 上的吞食声音状态
 
-吞食声音从旧玩家 `_wormdigestionsound` 搬到 `player.player_classified.wormdigestionsound`。新 `prefabs/player_classified.lua:1088–1104,1274,1650–1651` 定义 dirty 处理、监听与 net_bool；生产方为 `worm_boss_util.lua:290–296`，SGwilson `:14814–14816` 退出清理。使用时处理 classified 尚未附着/已经移除，事件监听对象及声音/DSP恢复按新链核对；客户端分支需要 parent 与 HUD。沿用当前原版角色工厂和SG时不必自行重建该 netvar。这一迁移不代表所有 Mod RPC 或 netvar 契约改变。
+吞食声音从旧玩家 `_wormdigestionsound` 搬到 `player.player_classified.wormdigestionsound`。768513 的 `prefabs/player_classified.lua:1088–1104,1274,1650–1651` 定义 dirty 处理、监听与 net_bool；生产方为 `prefabs/worm_boss_util.lua:291–296`，`stategraphs/SGwilson.lua:14989–14993` 退出清理。使用时处理 classified 尚未附着/已经移除，事件监听对象及声音/DSP恢复按新链核对；客户端分支需要 parent 与 HUD。沿用当前原版角色工厂和SG时不必自行重建该 netvar。这一迁移不代表所有 Mod RPC 或 netvar 契约改变。
 
 相关工程案例：[Replica 幂等补装、RPC 根因未定与 toggle 重试](lulu-entry-ui-network.md)，按其中的项目条件与验证范围使用。
 

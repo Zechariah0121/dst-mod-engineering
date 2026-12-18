@@ -10,7 +10,7 @@
 
 ## 晾好时多出一块，还是取走时多发一块？
 
-`OnDoneDrying` 查原料的当前槽与 `dryable:GetProduct()`，生成成品并继承水分，移除原料，再放回原槽。若规则是留一件在槽、再掉一件到地面，应确认本次同一架同一槽实际发生了原料移除与新成品入槽。显示回调也用于投料和读档恢复。正规玩家投取走容器格，`TakeActiveItemFromAllOfSlot` 将槽内原件交到鼠标，跨容器的移动另走各自的移交和失败放回。看到 `ACTIONS.HARVEST` 中的分支时，应核对这次操作从哪里到达服务端。见 `components/dryingrack.lua:198–224,236–315`、`actions.lua:2651–2668`、`widgets/invslot.lua:164`、`components/container.lua:1199–1228,1332–1388`。
+`OnDoneDrying` 查原料的当前槽与 `dryable:GetProduct()`，生成成品并继承水分，移除原料，再放回原槽。若规则是留一件在槽、再掉一件到地面，应确认本次同一架同一槽实际发生了原料移除与新成品入槽。显示回调也用于投料和读档恢复。鼠标整格取走普通单件时，容器的 `TakeActiveItemFromAllOfSlot` 将槽内原件交到鼠标。768513 在这一步要求容器可写、玩家的个人库存已打开且可见、活动格为空、物品没有锁在槽里。跨容器的移动另走各自的移交和失败放回。看到 `ACTIONS.HARVEST` 中的分支时，应核对这次操作从哪里到达服务端。见 `components/dryingrack.lua:198–224,236–315`、`actions.lua:2651–2668`、`widgets/invslot.lua:171–173`、`components/container.lua:1204–1236,1332–1388`、`components/inventory.lua:2015–2017`。
 
 普通三格容器 `acceptsstacks = false`。先把成品设成多件再 `GiveItem` 会走兜底，只入槽一件并返回 `false`；容器读档也走 `GiveItem`。如果需求是整堆保存在同一槽，应同时验收出料和重开，剩余物归属也要定义。`container:OnSave/OnLoad` 按槽存取真实物品。`dryingrack` 另按槽保存剩余时长，或已有成品的特殊显示 build，普通架在 `LoadPostPass` 恢复它们。若投料时就锁定一批的份数，需要另存决定份数的信息。旧 `data.dryer` 由 prefab 迁到中间第 2 格，恢复可用的旧新鲜度、原料剩余时间或成品特殊 build。见 `containers.lua:213–244`、`components/container.lua:520–566,979–1005`、`components/dryingrack.lua:422–485`、`prefabs/meatrack2.lua:170–205`。
 

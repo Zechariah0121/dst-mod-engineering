@@ -81,6 +81,8 @@ Designer 文档的 Min Distance 是开始距离衰减的位置，具体单位须
 
 ## 编译与交付
 
+复用原版烟雾前先看 `fx.lua` 是否登记该名称。以 768513 的 `small_puff` 为例，`prefabs/fx.lua:82–106,170–225,240–254` 把联网代理和本地显示分开。专服跳过本地显示，图形端安排稍后的显示任务。拿到的代理上只有 Transform、Network 等公共部分，别直接对它调用 `AnimState:PlayAnimation`。这条路径也不能外推到自建的 VFXEmitter 实体。见[按次触发与构造回调](core-lua-hooks.md#hook-选入口与保留原行为)。
+
 先读 CLI help，再检查项目的预/后构建命令。`-m` 列出依赖且不构建银行，`-l` 生成波形银行清单，`-k` / `-K` 禁用工程的预/后构建命令。只有明确需要且已审核的构建动作才另行启用。
 
 ```powershell

@@ -19,6 +19,12 @@
 
 ## 追击先接目标，再接攻击
 
+768513 的 `behaviours/chaseandattack.lua:88` 使用 `not FunctionOrValue(self.walk, self.inst)` 决定这次赶路是否跑动。追击途中可能改变的步行条件可以直接传函数。
+
+附近同伴响应攻击时看 `components/combat.lua:188–214`。`ShareTarget(target, range, fn, maxnum, musttags)` 用 `fn(候选同伴, 呼叫者, 目标)` 筛选，通过 `SuggestTarget` 才计入名额。自传 `musttags` 会替换默认 `_combat`，要保留它或自己保证候选有 combat。
+
+`BattleCry` 还受开关和冷却约束（同文件 543–561）。有 talker 时走台词分支，即便没有可说的台词也不会转入 `custombattlecryfn`。没有 talker 时才优先调用该回调，缺回调再检查 `taunt` 状态与 busy 标签。
+
 `combat:SetRetargetFunction(period, fn)` 用于周期获取目标。`fn(inst)` 返回候选，可用第二返回值 `forcechange` 请求替换已有目标。普通路径主要在当前无目标时建议目标，旧目标为建筑而新候选非建筑另有换源分支。返回 nil 会保留当前目标。
 
 `combat:SetKeepTargetFunction(fn)` 的 `fn(inst, target)` 决定持续保留条件。原版会在组件更新中累计检查周期，再结合目标有效性、目标 combat 和 CanBeAttacked 处理。这个 setter 只赋值，适合在初始化时配置。已有目标后临时安装它时，还需核对原目标的更新登记状态。

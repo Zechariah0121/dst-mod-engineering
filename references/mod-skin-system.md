@@ -51,9 +51,11 @@
 
 ## 普通物品从制作到换回默认
 
+**一次做多件时先检查第二件。** 768513 的 `components/builder.lua:723–783` 生成首件时传入 `recipe.chooseskin or skin` 和 `self.inst.userid`。自动装备首件和一般交付两个分支，后续非堆叠件也带同样参数。能堆叠的分支则给首件设置数量。不要再用旧版补丁补生同批物品。核对配方产量、服务端每件皮肤、背包图标和掉在地上的余件，另测无皮肤与切回默认。额外件带相同参数，不代表每件都重走首件的建造回调。
+
 给自有基础物品注册 `CreatePrefabSkin` 的 `item` 皮肤，填好 `base_prefab`，再把皮肤按序登记到该物品的列表。配方仍产出原来的基础物品。制作菜单需要能列出这款造型，服务端也要能把收到的索引还原为同一基础物品的一款皮肤。
 
-给每款皮肤准备两条外观操作。应用时更新地上实体的 build 和背包图标，清除时恢复基础物品的 build、图集与图标。765779 的 `CreatePrefabSkin` 取 `<base_prefab>_clear_fn` 作为物品皮肤的清除回调。请检查**返回的皮肤 prefab 上确实有自己的 `clear_fn`**，只在输入资料表里填同名字段容易漏掉恢复。[示例的皮肤 prefab](../examples/mod-skin-system/scripts/prefabs/kbskin_demo_skins.lua)
+给每款皮肤准备两条外观操作。应用时更新地上实体的 build 和背包图标，清除时恢复基础物品的 build、图集与图标。768513 的 `prefabskin.lua:4074–4158` 中，`CreatePrefabSkin` 取 `<base_prefab>_clear_fn` 作为物品皮肤的清除回调。请检查**返回的皮肤 prefab 上确实有自己的 `clear_fn`**，只在输入资料表里填同名字段容易漏掉恢复。[示例的皮肤 prefab](../examples/mod-skin-system/scripts/prefabs/kbskin_demo_skins.lua)
 
 以前给同一本书做多款皮肤时，每一款共用书本的玩法，登记和还原集中在一处。这里沿用这个做法。可以在同一件做好的物品上试两次清洁扫把，先看换皮，再看回到默认后地面造型和背包图是否都恢复。如果自己的物品能堆叠，还要检查同皮合堆、异皮并堆规则和拆堆后留下的皮肤。
 

@@ -5,12 +5,14 @@
 本篇适用于开发或审查“手持法杖、地面选点、起手可中断、服务器执行帧提交”的有限主动技能。具名原版样本为唤星者魔杖（`yellowstaff`）的普通鼠标地面空点 `CASTSPELL`，无活动物品和其他右键覆盖。原研究使用冻结归档 `762172`，ZIP SHA256 为 `733a0f7f97ace5a76aa5acee95405a6ec01697d93d844eeb4ecce7c001306980`。研究登记保持 `runtime_verified=false`。末节分别列出静态、替身与有限专服验证；后续 763928 的特定客机施法与中断另见[客机验收](../docs/player-latency-acceptance.md)。
 
 1. 先确认本次玩法契约与服务器结算，再读可取消动作的接入流程。[法术与自定义数值](spells-and-custom-stats.md) · [动作接入](action-lifecycle-architecture.md)
-2. 从目录按 `file` 和 `pointer` 读取 `EXP-ACT-001`、`EXP-ACT-002`、`EXP-ACT-003`，用于定位通用预演、权威执行和重入问题。普通 PICK 的具名 Scope 继续保留，右键施法的实际差异沿本篇来源核对。[知识目录](../knowledge/CATALOG.json)
+2. 从目录按 `file` 和 `pointer` 读取 `EXP-ACT-001`、`EXP-ACT-002`、`EXP-ACT-003`，用于定位通用预演、权威执行和重入问题。普通 PICK 的具名 Scope 继续保留，右键施法的实际差异沿本篇来源核对。[知识目录](../current/CATALOG.json)
 3. 本轮新增 `EXP-CHAIN-SPELL-001`，完整读取其 Scope、claims、两个 `SpellCaster` API、步骤与 unknowns。三轴状态保持 `research/restricted/hold`，这些 ID 用于 Reviewer 研究导航。
 4. 涉及耗尽移除、星体恢复时补读 `EXP-LIFE-008`、`EXP-SAVE-004`、`EXP-GEAR-002`。仍按原 ID 的具名消费者、来源和边界使用。[组件与任务归属](component-task-ownership.md) · [保存恢复](save-recovery-architecture.md)
 5. 接入实际 Mod 前，独立核对目标源码及项目约定的持有权、费用、距离、取消、死亡、保存与冷却政策。研究登记本身没有授予 Coding 准入。[读取与准入](kb-retrieval.md)
 
 ## 从右键到执行帧
+
+按 768513 定位当前预测路径时，`entityscript.lua:1633–1640` 标记 `ispreviewing` 只说明本地进入过预演。控制器缺失，或 `components/playercontroller.lua:5819–5836` 的 classified 与启用检查未通过，都可能没有发出完整请求。遇到起手后无效果，分开检查 `preview_cb`、服务端重选动作和执行帧。下表保留原研究的黄杖范围。
 
 | 阶段 | 实际调用与所有者 | 本 Scope 的结果 |
 |---|---|---|
@@ -24,7 +26,7 @@
 | 退出 | SG statemem、法杖 finiteuses、星体 timer 各自持有资源 | 本态表现、耗尽法杖与独立星体各走自己的退出。 |
 | 恢复 | finiteuses 与星体 timer 的保存数据 | 恢复次数和剩余计时，无需重放点击或重新扣费。 |
 
-定位分别为 `scripts/prefabs/staff.lua:13–124,204–229`，`scripts/prefabs/staff_common.lua:788–853`，`scripts/componentactions.lua:2193–2222`，`scripts/components/playeractionpicker.lua:84–107,207–223,388–489`，`scripts/components/playercontroller.lua:4981–5123`，`scripts/networkclientrpc.lua:113–161`，`scripts/actions.lua:3441–3473`，`scripts/stategraphs/SGwilson.lua:16170–16287`，`scripts/stategraphs/SGwilson_client.lua:4045–4073`。逐文件原字节 hash 和 UTF-8 splitlines/LF 无尾换行范围 hash，可按目录定位 `EXP-CHAIN-SPELL-001` 所属文档的 `source_references` 读取。[知识目录](../knowledge/CATALOG.json)
+定位分别为 `scripts/prefabs/staff.lua:13–124,204–229`，`scripts/prefabs/staff_common.lua:788–853`，`scripts/componentactions.lua:2193–2222`，`scripts/components/playeractionpicker.lua:84–107,207–223,388–489`，`scripts/components/playercontroller.lua:4981–5123`，`scripts/networkclientrpc.lua:113–161`，`scripts/actions.lua:3441–3473`，`scripts/stategraphs/SGwilson.lua:16170–16287`，`scripts/stategraphs/SGwilson_client.lua:4045–4073`。逐文件原字节 hash 和 UTF-8 splitlines/LF 无尾换行范围 hash，可按目录定位 `EXP-CHAIN-SPELL-001` 所属文档的 `source_references` 读取。[知识目录](../current/CATALOG.json)
 
 ## 成功、拒绝与取消
 

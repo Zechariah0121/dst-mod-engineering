@@ -1,10 +1,10 @@
 # Skill 与知识库接入
 
-`v2026.12.05.8` 的 Skill、文件阅读和 MCP 共用唯一 `knowledge/`，共 310 条登记记录和 77 篇可检索指南。Skill 按工程问题选专题，目录与服务负责定位知识。从完整功能找入口时，先读[开发任务地图](../references/task-map.md)中相应任务的已有合同、局部边界、项目依赖和下一步验证。
+`v2026.12.19.1` 的 Skill、文件阅读和 MCP 共用 `current/` 的 310 条登记记录与 80 篇可检索指南。Skill 按工程问题选专题，目录与服务负责定位知识。从完整功能找入口时，先读[开发任务地图](../references/task-map.md)中相应任务的已有合同、局部边界、项目依赖和下一步验证。
 
 ## 按文件读取
 
-从 `knowledge/CATALOG.json` 找四族登记记录，再按 `file`（相对 knowledge 根）与 JSON `pointer` 读正文。指南按 Skill 专题表与工程案例索引打开 Markdown；其 `guide:` ID 由服务从入口登记。报告实际读取的 ID 或指南路径及证据范围。
+从 `current/CATALOG.json` 找四族登记记录，再按 `file`（相对包根）与 JSON `pointer` 读正文。指南按 Skill 专题表与工程案例索引打开 Markdown；其 `guide:` ID 由服务从入口登记。报告实际读取的 ID 或指南路径及证据范围。
 
 也可在包根使用简短命令，先找记录，再读具体正文或合同原子。
 
@@ -48,7 +48,7 @@ python -B -X utf8 run_kb.py review EXP-FISH-001 --cursor "<回执游标>" --max-
 
 第二条的预算取回执实际 `max_bytes`，回执有非空 pointer 或显式 view 时同样传其原值。可以直接用 pointer 选择完整 owner。达到 64000 字节仍无法交付时，转为文件阅读。 [四族完整对象审阅](../references/kb-retrieval.md#四族完整对象审阅)
 
-`find`、`review ID`、`review --api` 和兼容的 `read ID` 均可读取公共知识。正文变更或错用游标会报错。765779 来源输入产生的独立快照为 `PARTIAL`。逐条检查状态与受影响 ID 见[证据快照](evidence-snapshots.md)和 [765779 适配记录](version-765779.md)。已有完整缓存按自己的来源身份使用，未核对项保留未知。知识目录自带的 `knowledge/README.md` 保留早期 762172 导出说明，当前数量与目标版本以本页及发行清单为准。
+`find`、`review ID`、`review --api` 和兼容的 `read ID` 均可读取公共知识。正文变更或错用游标会报错。768513 来源输入与旧登记比较生成的独立快照为 `PARTIAL`。逐条检查状态与受影响 ID 见[证据快照](evidence-snapshots.md)和 [768513 适配记录](version-768513.md)。已有完整缓存按自己的来源身份使用，未核对项保留未知。知识目录自带的 `knowledge/README.md` 保留早期 762172 导出说明，当前数量与目标版本以本页及发行清单为准。
 
 源码身份、逐引用匹配和缺口处理集中见[源码维护](source-compatibility.md)。普通使用只读知识；维护正文须有明确任务授权。
 

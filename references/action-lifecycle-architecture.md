@@ -18,7 +18,7 @@
 
 **1. 接入候选与动作。** 先检查已有 Action/组件能否表达目标行为；确有新业务才登记自定义 Action、相应组件动作和角色两端的 ActionHandler。collector 应读 tag、Replica 或公共接口来决定是否列出候选，把扣费和状态写入放到权威业务入口。原版 AddAction 建立 code/mod_name 映射；登记本身还没有接通预测或业务执行。（N01–N03）
 
-**2. 复用移动与预览。** 普通鼠标左键装配 preview/non-preview 发送闭包；预测客户端到达目标、进入预览状态后发送完整动作请求。无 locomotor 的非预测分支在有 non_preview_cb、无 pre_action_cb 时，可先发送再做本地检查，DoAction 返回 nil 不证明未发送。不要在预览扣费或提前清动作槽。本例将角色两端接到已有 `dolongaction`；独立耗时或循环确有需要时再加配套状态。（N04–N06、N09、N12、N14–N16）
+**2. 复用移动与预览。** 普通鼠标左键装配 preview/non-preview 发送闭包；预测客户端到达目标、进入预览状态后发送完整动作请求。无 locomotor 的非预测分支在有 non_preview_cb、无 pre_action_cb 时，可先发送再做本地检查，DoAction 返回 nil 不证明未发送。在 768513，普通左键没有候选时还要让当前过滤器通过 `WALKTO` 才会创建兜底动作。对进入 `RemoteBufferedAction` 的预览，只有 classified 已挂接且控制器启用时才先发 `pre_remotebufferedaction`，视需要补发走位，再调用 `preview_cb`。前置事件不能证明请求已发。见 `components/playercontroller.lua:4845–4850,5819–5836`。不要在预览扣费或提前清动作槽。本例将角色两端接到已有 `dolongaction`；独立耗时或循环确有需要时再加配套状态。（N04–N06、N09、N12、N14–N16）
 
 **3. 在服务器重新确认意图。** 全 nil LeftClick 是控制消息：通过远端控制器门禁后仍先清 combat 目标、标记 PRIMARY，再早退，不重建业务候选。非空请求检查点击点位置，服务器再重建候选并按 code/mod_name 匹配。起步、到达和最终 IsValid 是不同检查点，IsValid 不统一复查距离；注能业务在执行点重验玩家、目标、距离、权限和资源。本段限普通左键，其他入口另追适配路径。（N07–N11、N13–N14、N17）
 

@@ -1,14 +1,22 @@
 # 公共知识读取
 
-默认 `run_kb.py serve` 和 MCP 公共读取无需准备游戏源码。310 条登记知识按 `knowledge/CATALOG.json` 定位。77 篇指南由 `SKILL.md` 的链接及指定案例索引登记，使用 `guide:相对路径`，仅有文件权限时直接打开对应的 Markdown。指定发行包时，先用该包 `status` 对照已连接 MCP 的发行身份。 [安装与发行身份核对](install-and-use.md)
+默认 `run_kb.py serve` 和 MCP 公共读取无需准备游戏源码。310 条登记知识按 `current/CATALOG.json` 定位。80 篇指南由 `SKILL.md` 的链接及指定案例索引登记，使用 `guide:相对路径`，仅有文件权限时直接打开对应的 Markdown。指定发行包时，先用该包 `status` 对照已连接 MCP 的发行身份。 [安装与发行身份核对](install-and-use.md)
 
 ```text
 python -B -X utf8 run_kb.py find "夜视 耗燃料 帽子"
+python -B -X utf8 run_kb.py review EXP-CRAFT-002-C02
+python -B -X utf8 run_kb.py review --api startfx
 python -B -X utf8 run_kb.py review EXP-CHAIN-GEAR-001 --pointer /claims/0
 python -B -X utf8 run_kb.py review --api "Deployable:CanDeploy" --source-file scripts/components/deployable.lua
 ```
 
-`find` 每行的 `file` 和 `pointer` 一起定位 `knowledge/` 下的源 JSON。例如 `/entries/0` 指向该文件的首条登记。跟读整个条目时用 `review ID`，或原样执行 MCP `search_kb` 回执的 `results[].followup`。`review --pointer` 和 `get_entry` 要用记录内的指针，例如 `review EXP-CHAIN-SKILL-HUD-001 --pointer /claims/3`。
+`find` 每行的 `file` 和 `pointer` 一起定位 包根下的当前 JSON。例如 `/entries/0` 指向该文件的首条登记。跟读整个条目时用 `review ID`，或原样执行 MCP `search_kb` 回执的 `results[].followup`。`review --pointer` 和 `get_entry` 要用记录内的指针，例如 `review EXP-CHAIN-SKILL-HUD-001 --pointer /claims/3`。
+
+直接传入 884 条机制结论中的任一编号，会选中父记录的完整结论。`EXP-CRAFT-002-C02` 也可以写成 `EXP-CRAFT-002` 加 `/claims/1`。这两种写法选一种即可。`find` 命中编号时返回父记录和 `matched_pointer`。`related_ids` 给出当前指南里明确写出的条目关系，使用 `get_entry` 直接跳转。显式历史请求和兼容的双工具模式请用父记录 ID。
+
+查不到旧名时请留意 `lookup_api` 的 `migration`。例如 `startfx` 指向本版本的局部函数 `DoStartLocalFx`，沿 `tool` 和 `arguments` 可以读到实际签名及调用条件。这个跳转不将旧名计为现存声明，也不会把局部函数当作公开接口。
+
+`current/CATALOG.json` 的 `file` 相对包根，`pointer` 指向当前正文。`historical_record` 给出当初登记的原文位置。机制条目的 `evidence_refs` 在同一文件的 `sources` 中按旧记录文件名（去掉 `knowledge/`）和引用 ID 定位，其他条目可直接按 `sources` 键定位。`source_references` 是当前声明的 Lua 行段。`source_input_assessment` 反映另行准备的来源对历史登记的匹配状态，不代表当前游戏运行结果。
 
 MCP 的默认投影为 `reviewer`。`search_kb(query=...)`、`get_context_bundle(task_description=...)` 按共享公共排名发现四族知识和任务指南，并在 `results[].reading.objects` 交付相关完整原子及其 Scope、更正、三轴状态和证据状态。`search_catalog` / CLI `find` 只提供导航，limit 默认 5、最大 30（显式旧 catalog 模式仍最大 20）。搜索总响应上限 64000 字节。搜索先在总预算内保留常规附读正文，再按排名用剩余空间为其他结果附上完整原对象。无法放入的正文记在 gap，并给出可执行 `followup`。首项正文留有实际决策缺口时，先看同一回执内其他相关 `reading.objects[].value` 和指南上下文，仍不足再按需要续读。
 

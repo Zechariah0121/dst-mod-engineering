@@ -22,6 +22,8 @@
 
 ## 转移、堆叠与装备替换
 
+**地面自动合堆和背包手动并堆要分开查。** 768513 的 `components/selfstacker.lua:18–31,52–77` 在实体唤醒时考察诱饵是否自由、是否燃烧、堆是否已满、有无持有者和配对目标。默认还要求速度平方小于 1。满足条件才安排一次短延时查找，移除时取消任务。给物品加了 `stackable` 并不会自动接上这次查找。手动从个人库存取物还要检查[库存是否可见、动作是否受阻](combat-buffs-containers.md#容器)。
+
 762172 的[物品归属研究](../knowledge/research/native-mechanisms/item_transfer_ownership-af7a26f884a8.json)按调用者、物品实体和成员位置区分结果。
 
 | 接入点 | 需要核对的行为 | 研究 ID |
@@ -76,11 +78,13 @@ end
 | 问题 | 原版阶段 | 研究 ID |
 |---|---|---|
 | 材料与折扣 | `HasIngredients`、`GetIngredients` 与 `RemoveIngredients` 分别查询、规划实体数量和消费；计划不构成预留，折扣护符另监听消费事件扣次数 | EXP-CRAFT-001 |
-| 产物初始化 | onPreBuilt 读取消费前计划；主产物交付或结构事件后再进入 OnBuilt/OnBuiltFn，普通非堆叠额外产物不经过同一主产物初始化段 | EXP-CRAFT-002 |
+| 产物初始化 | onPreBuilt 读取消费前计划；主产物交付或结构事件后再进入 OnBuilt/OnBuiltFn，普通非堆叠额外产物不经过同一主产物初始化段，但 768513 已对它们传入[皮肤和制作者参数](mod-skin-system.md#普通物品从制作到换回默认) | EXP-CRAFT-002 |
 | 工具消耗 | Tool 能力、Workable 工作量和 FiniteUses 动作次数各有入口；普通动作先工作及回调，再对仍有效的工具通知 OnUsedAsItem | EXP-CRAFT-003 |
 | 工作完成 | 树倒后可替换为 DIG Workable，而旧 CHOP 回调栈继续完成；矿石和月壳的掉落分别追各自 onwork/onfinish/workfinished | EXP-CRAFT-004 |
 
 ## 锅料理：配方数据与可食实体是两层
+
+改食物保鲜倍率时，768513 要从 `components/perishable.lua:60–177` 的 `CalcModifier_Internal(owner, ambient_temperature)` 追到实际更新。先看直接持有者的 `preserver`、冰箱标签与 `checkequip`，符合条件时才查其他装备的 `heater.equippedheataffectsinventory` 和 `GetEquippedHeat()`。正向供热可以取消冷藏判定，符合条件的吸热装备可提供冷藏。口袋维度容器取世界温度，通常情况取持有者或物品处的局部温度。用同一份食物对照主栏、背包、加热或吸热装备，分开记录腐烂倍率和热食本身的降温。
 
 注册 `AddCookerRecipe("cookpot", recipe)` 只提供烹饪规则，不替代产品 prefab。按需求为其它锅分别注册；环境版已经标记为 mod food，第三个 `true` 参数不是必要开关。
 

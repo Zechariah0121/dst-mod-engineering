@@ -1,6 +1,6 @@
 # 本地知识检索服务
 
-服务读取完整发行包中的 `knowledge/`。发行版本见根目录 `RELEASE-MANIFEST.json`，登记条目和数量见 `knowledge/CATALOG.json`。指南以独立身份参加检索。[检索策略](../references/kb-retrieval.md)
+服务默认读取完整发行包中的 `current/`。发行版本见根目录 `RELEASE-MANIFEST.json`，当前索引见 [current/CATALOG.json](../current/CATALOG.json)。`knowledge/` 保存历史证据及登记身份。指南以独立身份参加检索。[检索策略](../references/kb-retrieval.md)
 
 从包根打印默认客户端配置即可发现和阅读公共知识，无需准备游戏源码：
 

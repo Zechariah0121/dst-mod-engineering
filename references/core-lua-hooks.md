@@ -127,6 +127,8 @@ return Counter
 
 ## Hook 选入口与保留原行为
 
+**不要用 PostInit 统计每次特效播放。** 在 768513，`mainfunctions.lua:404–417,429–437` 的构造路径会跑 PostInit 并在有世界时发 `entity_spawned`，但 `SpawnPrefab` 先尝试 `TrySpawnServerPooledFx`。`prefabs/fx.lua:231–254` 中登记过的通用 FX 命中复用时直接重设代理并重新播放，不会再经过那段构造。按次处理写在该技能实际触发特效的位置，伤害和扣费由权威动作决定。
+
 先沿“触发事件 → 调用者 → 被调函数 → 结果”读一条完整链，再选择最窄的扩展点。优先组件提供的配置/回调、实体事件与官方 PostInit；只有扩展点不足时才替换方法或修改上值。
 
 | 入口 | 回调拿到什么 | 常见边界 |

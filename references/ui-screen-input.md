@@ -78,6 +78,8 @@ Screen 的 control 消费针对本次事件。HUD 的 `HasInputFocus` 还会影�
 
 ## 常驻内容复用现成 HUD 节点
 
+制作栏隐藏有多种原因。768513 的 `widgets/controls.lua:1043–1122` 分开维护用户开关 `craftingshown_toggle`、制作与库存整体显隐 `craftingandinventoryshown` 及动作限制 `craftingactionsblocked`。自定义窗口退出时应释放自己施加的限制，按现有状态恢复，避免强制显示玩家原本收起的栏位。见[动作阻断的配对规则](ui-actions-controls.md#动作被整体阻断时还剩哪些入口)。
+
 资源数值需要从服务器同步时，参阅[技能资源与 HUD](chain-skill-resource-hud.md)的首次快照、后续变化和 Controls 重建路径。
 
 本地 HUD 的正常创建路径会生成新的 PlayerHud，随后 `SetMainCharacter` 创建新的 Controls。`AddClassPostConstruct("widgets/controls", ...)` 在原构造后取得本次实例及 owner，可把一个小 Widget 挂到 `top_root`、`topright_root` 等适合的节点。对应字段已指向现成 HUD 缩放子节点，原版构造和屏幕尺寸变化会走 `SetHUDSize`。通常只需设置自己的相对位置。来源 `UI-S19`、`UI-S20`、`UI-S21` 至 `UI-S26`、`UI-S28`、`UI-S35`、`UI-S36`。
@@ -92,9 +94,13 @@ HUD 内容刷新使用功能自己的刷新入口。`SetMainCharacter` 会创建
 
 ## 接入后的定向验收
 
+加测刚开始淡出就断线。768513 的 `mainfunctions.lua:1501–1523,1852–1859,1942–1955` 在断线时先清空待加载地图的回调。处理弹窗时，即使当前淡出量还为 0，方向已是 `FADE_OUT` 也会走等待分支。自定义加载界面要让旧请求失效，避免淡出结束后重新加载旧地图或盖住断线弹窗。
+
 临时窗口或按钮改动，检查开关、按放和焦点交接；常驻内容按实际修改检查刷新或布局。Controls 重建或 owner 交接有变化时，再核对玩家交换或重连后的入口。控制器、文字编辑和自定义快捷键各按项目使用情况检查导航、取消和事件消费。沿用已有证据，检查本次改变的行为即可。上面的 HUD 文字按钮示例尚未在目标 Mod 中运行。
 
 ## 背包物品右键开窗，按 Esc 返回，按确认才提交
+
+**同一物品要分开测鼠标和手柄。** 在 768513 的 `prefabs/inventory_classified.lua:881–919,941–942,968–969,994–995`，鼠标把缓冲动作里的 `act.action` 交给 `TryNonNetworkedAction`，因此可直接匹配 `ACTIONS.CLOSESPELLBOOK`。当前打开的书正是该物品且有 HUD 时才实际关闭轮盘，匹配后即使没关也返回已处理。手柄的几处入口仍传缓冲对象，不能假设会命中同一比较。分别记录候选、传入对象、当前书和有无远端请求。
 
 背包里的怀表、风铃等物品可以把开窗和真正报时分开，无需装备。先按界面选原版入口。需要原版圆形选单，优先用 `spellbook`，它已经接好背包右键、开关轮盘和独立的施法提交。只要标题、说明和确认/返回两个按钮，用 `PopupDialogScreen`，物品格开窗入口与确认提交需另接。
 - **打开。** 普通鼠标右键、鼠标上没有活动物品且未按强制修饰键时，`InvSlot:UseItem` 经 Inventory Replica 取得 `GetInventoryActions(item)` 的第一项。原版 `INVENTORY.spellbook` 对可用、未耗尽且最终归操作者持有的物品提供 `USESPELLBOOK`，同一书已打开则可提供 `CLOSESPELLBOOK`。轮盘组件和选项在客户端也要存在。`USESPELLBOOK.pre_action_cb` 在有本地 HUD 时调用 `SpellBook:OpenSpellBook`，最后由 `PlayerHud:OpenSpellWheel` 显示。采用普通弹窗时，可为自己的 prefab 用 `AddComponentAction("INVENTORY", "inventoryitem", ...)` 提供开窗动作，以 `act.invobject` 取该物品，在 `pre_action_cb` 只给 `ThePlayer` 的有效 HUD `PushScreen`。两端注册动作，核对客户端可见条件、候选优先级和即时动作是否走得通。普通远端背包动作仍可能发送原版 `UseItemFromInvTile`。原版开轮盘动作在服务器还会尝试归还活动物品、关闭已开的箱子等，开窗阶段可有这些原生副作用。

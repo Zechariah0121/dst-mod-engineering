@@ -289,6 +289,20 @@ def same_source_inputs(build, sources):
     return True
 
 
+def historical_reconstructions(hydrated):
+    return [match for match in hydrated.get('matches', [])
+            if match['match_basis'] == 'RECONSTRUCTED_HISTORICAL_FILE_AND_RANGE']
+
+
+def direct_source_checks(hydrated):
+    # 重建只用于满足历史载荷，快照只能把输入中实际存在的范围列为命中。
+    gaps = dict(hydrated.get('gap_statuses', {}))
+    reconstructed = {match['id'] for match in historical_reconstructions(hydrated)}
+    gaps.update(dict.fromkeys(reconstructed, 'CHANGED_UNKNOWN'))
+    direct = [row for row in hydrated['matches'] if row['id'] not in reconstructed]
+    return {**hydrated, 'matches': direct, 'gap_statuses': gaps}
+
+
 def write_source_assessment(assembled, sources, hydrated, mechanisms):
     """Bind supplied-input checks separately from the frozen evidence epoch."""
     catalog = read(assembled / 'source-epochs.json')
@@ -300,6 +314,7 @@ def write_source_assessment(assembled, sources, hydrated, mechanisms):
                'archive_sha256': archive_hash, 'identified_target': known.get(archive_hash)}
         inputs.append(row)
     summary = {'sources': inputs, 'recovered_source_slots': hydrated['recovered_count'],
+               'reconstructed_historical_slots': len(historical_reconstructions(hydrated)),
                'missing_required_source_slots': hydrated['missing_required_count'],
                'missing_optional_identity_cache_slots': hydrated['missing_optional_count'],
                'mechanism_reference_counts': mechanisms.get('reference_counts', {}),
@@ -444,7 +459,7 @@ def prepare(root, values):
                 source_identities.append({'source_input_index': index, 'kind': 'ZIP' if path.is_file() else 'DIRECTORY',
                     'archive_sha256': sha(path.read_bytes()) if path.is_file() else None,
                     'observed_files': sorted((name, value) for (i, name), value in observed.items() if i == index)})
-            assessment = snapshot_call(evidence_snapshot.build, root, recipe, hydrated, mechanism_checks, source_identities, package_hash,
+            assessment = snapshot_call(evidence_snapshot.build, root, recipe, direct_source_checks(hydrated), mechanism_checks, source_identities, package_hash,
                 native_ai=evidence_snapshot.verify_native_ai(root, sources))
             if input_hashes != [sha(p.read_bytes()) if p.is_file() else None for p in sources]:
                 raise PreparationError('SOURCE_CHANGED_DURING_READ', 'Source ZIP changed during preparation; previous activations preserved.')
@@ -467,6 +482,7 @@ def prepare(root, values):
             guards = check_in_subprocess(assembled)
             receipt = {'schema': SCHEMA, 'package_input_sha256': package_hash,
                 'source_payload_input_sha256': digest(hydrated['matches']),
+                'historical_reconstructions': historical_reconstructions(hydrated),
                 'source_inputs': [{'input_index': index, 'kind': 'DIRECTORY' if path.is_dir() else 'ZIP',
                     'archive_sha256': sha(path.read_bytes()) if path.is_file() else None,
                     'matched_files': sorted({match['source_file']: match['provided_file_sha256']

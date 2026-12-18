@@ -5,7 +5,7 @@ description: 开发、设计、审查与验证《饥荒联机版》DST Mod；按
 
 # DST 模组工程
 
-`v2026.12.06.2` 源码包提供 310 条登记知识（64 基础 + 13 Native AI + 110 Core + 123 机制研究）、78 篇可检索指南和 438 项机制 API 合同。新增的皮肤专题附自有角色、普通物品和装备的可运行示例。[安装](docs/install-and-use.md) · [公共读取](docs/public-reader.md) · [765779 源码适配](docs/version-765779.md) · [English](README.en.md)
+`v2026.12.19.1` 社区版提供 310 条登记知识（64 基础 + 13 Native AI + 110 Core + 123 机制研究）和 80 篇可检索指南。游戏适配目标为 `768513 / Steam build 27462381`。[安装](docs/install-and-use.md) · [公共读取](docs/public-reader.md) · [768513 源码适配](docs/version-768513.md) · [765779 源码适配](docs/version-765779.md) · [English](README.en.md)
 
 第一次做饥荒 Mod，或只知道玩家想看见什么时，可以从[玩家行为、游戏对象与代码](references/from-play-to-code.md)入手。[物品和关联怎样认回来](references/entity-identity.md)解释客机重见物品、世界重开，以及背包装着道具带伙伴下洞、只把道具投进海上大漩涡时各自会保留什么。
 
@@ -19,19 +19,25 @@ description: 开发、设计、审查与验证《饥荒联机版》DST Mod；按
 
 ## 工作顺序
 
-1. 确认任务、实际 Mod 副本、源码版本和触发环境；接手项目先读入口、配置与交接说明。
-2. 按问题查库；多组件任务按状态归属、消费和恢复分开补读完整合同，再核对当前原版的定义、调用方、端别、初始化、退出和保存。源码用于确认实际行为与接入合同；符合需求的机制直接复用，自有实现按当前需求简化，独立判断其结构与写法是否值得沿用。给玩家的操作计数时，可以[从目标实际使用的组件找到成功结算处](references/environment-tools.md#怎样查清一次玩家操作何时算成功)。
-3. 先建立“需求 → Mod 实现 → 原版契约 → 验证方法”，优先用现有入口、直接调用和局部函数完成。新增抽象或防护需对应当前依赖、合法缺省或可达时序。玩法数值、效果与补偿取舍按项目约定；已有授权的必要步骤继续执行。
-4. 改动涉及玩家动作时，按项目的实际入口加载 Mod，走通玩家第一次正常使用，确认动作能选中且结果生效。回调报错时，先找到定义它的文件，再按[加载入口](references/core-lua-hooks.md#加载环境决定可见变量)核对可见名称。覆盖本次涉及的取消、移除、死亡、重连和读档路径，保留协作者改动。验证后交付文件、依据、实际结果和待验项。
+1. 确认任务、实际 Mod 副本、游戏版本和触发环境；接手项目先读相关入口、配置与交接说明。
+2. 按实际问题选择下方专题或一次知识查询。使用已得到的相关合同与源码证据，遇到关键缺口才补读。涉及某个原版机制的正确性时，核对目标版本的定义、消费者、执行端和生命周期。给玩家的操作计数时，可以[从目标实际使用的组件找到成功结算处](references/environment-tools.md#怎样查清一次玩家操作何时算成功)。
+3. 依据需求与已核对的原版合同修改项目，优先复用已有机制、入口和接口。新增抽象或防护需对应当前依赖、合法缺省或可达时序。玩法数值、效果与补偿取舍按项目约定；已有授权的必要步骤继续执行。
+4. 按实际加载入口和玩家正常操作验证。回调报错时，先找到定义文件，再按[加载入口](references/core-lua-hooks.md#加载环境决定可见变量)核对可见名称。对联机及持久状态按实际影响选择[多人联机开发清单](references/multiplayer-checklist.md)中的场景。验证后交付文件、依据、实际结果和待验项。
 
 ## 查库与来源
 
-**读公共知识。** 任务指定知识包、附件或发行版本时，使用该包的 `SKILL.md` 和 `RELEASE-MANIFEST.json`。从指定包执行 `run_kb.py status`，将 `package_version` 和 `manifest_sha256` 与同一已连接 MCP 上 `search_catalog(query="", limit=1)` 的回执对照。旧连接可能没有这两个字段。身份缺失或不符时，直接使用指定包的命令或文件。任务针对旧服时，用该服实际的 `scripts.zip` 核对行为，按记录 Scope 与原证据版本判断适用性。若任务也指定配套旧知识包，从完整解压的旧包根执行，或用其 `run_kb.py` 绝对路径，无需切换全局安装。
+**选最短可用入口。** MCP、CLI 与文件阅读都能获取公共知识，不必为同一个问题依次运行三种方式或每次重新准备游戏源码。
 
-- MCP 用 `search_kb(query=...)` 或 `get_context_bundle(task_description=...)`，读与当前判断有关的 `results[].reading.objects[].value` 和指南上下文。首项够用就回到项目。首项留有缺口时，先看同一回执内其他相关正文，再按需使用其 `followup`、`get_entry(id=..., pointer=...)` 或完整指南。用 `lookup_api(symbol=...)` 定位声明，继续执行 `results[].followup`，再读对应 claim、合同或源码消费者。
-- CLI 定位用 `python -B -X utf8 run_kb.py find "任务或符号"`，正文用 `python -B -X utf8 run_kb.py review ID`。按声明身份导航也可用 `run_kb.py review --api "符号"`。需要续读时，把 `continuation.arguments` 的 ID、游标、预算及回执所含的非空 pointer、显式 view 和 source_epoch 传给 `review ID --cursor "<回执游标>" --max-bytes <回执预算>`。MCP 则原样调用 `continuation.tool/arguments`。仅有文件时，四族记录从 `knowledge/CATALOG.json` 的 file/pointer 读取，指南从下方专题表和工程案例索引打开。公共审阅保留 Scope、类型、版本、更正及三轴状态。Native AI Coding 使用十字段、每任务最多五条，Core 保持 Coding HOLD，机制研究保持 research/restricted/hold。 [检索策略](references/kb-retrieval.md) · [公共读取](docs/public-reader.md)
+- 自然语言问题用 `search_kb(query=...)` 或 `get_context_bundle(task_description=...)`；读取回执中与当前判断相关的 `results[].reading.objects[].value` 和指南上下文。信息已经足够就回到项目；确有缺口时再执行相关结果的 `followup` 或补读指南。
+- 已知条目 ID 或机制研究结论编号（如 `EXP-CRAFT-002-C02`）直接用 `get_entry(id=...)`，已知 API 用 `lookup_api(symbol=...)` 定位声明，再按需执行 `results[].followup` 读取行为合同或核对源码消费者。
+- CLI 用 `python -B -X utf8 run_kb.py find "任务或符号"` 定位、`python -B -X utf8 run_kb.py review ID` 阅读，或用 `review --api "符号"` 导航。仅有文件权限时，四族记录读 `current/CATALOG.json` 所列的 file/pointer，指南从下方专题表和工程案例索引打开。
+- 需要下一页正文时，MCP 原样调用 `continuation.tool/arguments`；CLI 用 `review ID --cursor "<回执游标>" --max-bytes <回执预算>`，携带回执中非空的 pointer、显式 view 和 source_epoch。
 
-**核对目标源码。** 从包根对任务实际的 `scripts.zip` 运行 `python -B -X utf8 scripts/dst_zip_tool.py --zip "<scripts.zip绝对路径>" grep "符号"`，再用 `show` 查定义、调用方和相关端别。这些读取无需准备来源。本版核验目标为 765779，任务指定的实际游戏版本优先。 [环境与工具](references/environment-tools.md) · [765779 源码适配](docs/version-765779.md)
+公共审阅保留 Scope、类型、版本、更正及三轴状态。Native AI Coding 使用十字段、每任务最多五条；Core 保持 Coding HOLD；机制研究保持 research/restricted/hold。详见[检索策略](references/kb-retrieval.md)与[公共读取](docs/public-reader.md)。
+
+**核对指定知识包。** 任务明确指定包、版本或附件时，在首次接入和切换包后，从该包执行 `run_kb.py status`，将 `package_version`、`manifest_sha256` 与当前 MCP 的 `search_catalog(query="", limit=1)` 回执对照。缺失或不符时直接使用该包的命令或文件。已核对同一包的普通查询可继续使用现有连接；旧服按其实际源码版本核对。安装及多 Agent 接入见[安装说明](docs/install-and-use.md)。
+
+**核对目标源码。** 从包根对任务实际的 `scripts.zip` 运行 `python -B -X utf8 scripts/dst_zip_tool.py --zip "<scripts.zip绝对路径>" grep "符号"`，再用 `show` 查定义、调用方和相关执行端。这些读取无需准备来源。本版适配目标为 768513，任务指定的实际游戏版本优先。[环境与工具](references/environment-tools.md) · [768513 源码适配](docs/version-768513.md)
 
 **维护来源证据。** 任务明确授权维护来源或调用需要来源校验的功能时，按需执行 `python -B -X utf8 prepare_sources.py --source "<scripts.zip绝对路径>"`。历史证据服务环境为 `source_epoch=759671`，各记录保留自己的来源版本。当前证据按相关引用读取匹配、变化、缺失和未评估状态。知识更正由维护入口生成候选，语义审批和游戏验证分别取证。 [源码维护](docs/source-compatibility.md) · [独立证据快照](docs/evidence-snapshots.md) · [作者维护入口](docs/author-maintenance.md)
 
@@ -67,12 +73,14 @@ description: 开发、设计、审查与验证《饥荒联机版》DST Mod；按
 | 人物延迟补偿、预测标签、客户端与服务端状态图 | [人物延迟补偿](references/player-prediction-stategraphs.md) |
 | 人物技能每帧更新、范围轮询、服务端与本地表现 | [人物技能更新频率](references/player-skill-update-budget.md) |
 | 人物动作开关预测、玩家端输入与专服验收 | [玩家端验收](docs/player-latency-acceptance.md) |
+| 冬季盛宴更新、768513 源码适配与开发影响 | [768513 适配记录](docs/version-768513.md) |
 | 765779 热修、765609 中间版本及逐引用复核 | [765779 适配记录](docs/version-765779.md) |
 | 763928 源码差异、来源准备与历史引用 | [763928 适配记录](docs/version-763928.md) |
 | 生物索敌、追击、逃跑、回到领地与入巢 | [creature-ai-practical.md](references/creature-ai-practical.md) |
 | 巢穴种群、生成补员、回巢与个体身份 | [nests-population.md](references/nests-population.md) |
 | 新增法术、魔力/能量条、睡眠恢复与完整接入流程 | [spells-and-custom-stats.md](references/spells-and-custom-stats.md) |
 | netvar、Replica、RPC、Shard RPC、客户端与服务端 | [networking-rpc.md](references/networking-rpc.md) |
+| 多人玩法、远端客机、晚加入、读档、跨分片与实际测试 | [multiplayer-checklist.md](references/multiplayer-checklist.md) |
 | 地面和洞穴共享进度、地表关服后洞穴重新取值 | [地表与洞穴的共享进度](references/surface-and-cave-state.md) |
 | 有期限目标效果、Timer/Tracker 与来源 modifier 恢复 | [timed-effect-recovery.md](references/timed-effect-recovery.md) |
 | 定时效果、死亡复活、事件解绑、存档与迁移 | [lifecycle-save.md](references/lifecycle-save.md) |

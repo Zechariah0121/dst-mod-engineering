@@ -29,6 +29,10 @@
 
 ## 接自定义动作时
 
+在 768513，`components/playercontroller.lua:5819–5836` 的 `RemoteBufferedAction` 检查 classified 和控制器启用状态，随后依次发 `pre_remotebufferedaction`、按需补发走位、调用 `preview_cb`。禁用时只清预测走位标记。排查重复扣费时分开记录本地预演、实际发包和服务端提交。
+
+滑行中按下技能还要查 `components/locomotor.lua:473–491,721–755,782–851`。存在漂移时，停步分支仍可写入漂移速度。查看 `IsDrifting()`、谁设置或清掉漂移、是否在远端预测分支，再判断角色位移是否异常。不要在普通技能退出时统一清零其他效果维护的速度。
+
 1. 先接通服务器 `wilson` 的 ActionHandler、状态和结算点。需要本地预览时再给 `wilson_client` 注册对应 ActionHandler 和客户端状态，使用 `AddStategraphActionHandler` / `AddStategraphState`。按正常输入走一遍 Action。以主键点击为例，有预测组件且通过 `CanLocomote()` 时，非 `WALKTO` 动作可走 `preview_cb`，无预测组件时走 `non_preview_cb`。在有 SG 动作表、该非 instant 动作在客户端没有 handler 的情况下，原版可走通用 `previewaction`。独立按键或自定义 RPC 的 Mod 应追自己的输入入口。见 `modutil.lua:517–533`、`components/playercontroller.lua:4545–4555,4632–4647,4857–4878`、`stategraph.lua:405–428`、`stategraphs/SGwilson_client.lua:2175–2199`。
 2. 客户端预测状态按需要提前播放表现，并调用 `PerformPreviewBufferedAction()` 让 Controller 走对应请求。该调用通过 `ispreviewing` 标记该缓冲动作的预览。服务器在确定的结算帧检查当前动作、资源及目标，再由服务器执行 `PerformBufferedAction()` 或相应权威提交路径。扣费、冷却、伤害、生成和存档状态放在权威侧。见 `entityscript.lua:1597–1632,1679–1703`、`components/playercontroller.lua:5753–5766`、`stategraphs/SGwilson.lua:8026–8072`。
 3. 客户端若用 `ServerStateMatches()` 判定交接，显式声明服务器可确认的状态名。它比较 `server_states` 哈希集合与 `player_classified.currentstate`，确认到的是服务器当前状态，业务成败仍由结算结果决定。原版 `chop_start` 同时认 `chop_start` 和 `chop`，匹配后还要等 `FlattenMovementPrediction()` 返回真才转到 `idle("noanim")` 并清旧状态缓存。另有动作消失及超时退出。快速重复动作时检查旧确认与新请求能否分开。见 `stategraph.lua:232–243,568–577,764–767`、`prefabs/player_classified.lua:1611`、`components/playercontroller.lua:5912–5939`、`stategraphs/SGwilson_client.lua:246–250,1123–1131,2201–2236`。

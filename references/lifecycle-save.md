@@ -33,7 +33,9 @@
 | Component | `OnSave()` 返回 `data, refs` | `OnLoad(data, newents)`，多数只需 data | `LoadPostPass(newents, data)` |
 | Prefab | `inst.OnSave(inst, data)` 写入传入 data，可返回 refs | `inst.OnPreLoad(inst, data, newents)` / `inst.OnLoad(inst, data, newents)` | `inst.OnLoadPostPass(inst, newents, data)` |
 
-`EntityScript:SetPersistData` 当前顺序：按需要补组件 → prefab `OnPreLoad` → 用 `pairs(data)` 调各 Component 的 `OnLoad` → prefab `OnLoad`。**组件之间没有可依赖的固定加载顺序。** 后续 `LoadPostPass` 再分别调组件及 prefab 的 postpass。
+768513 的 `entityscript.lua:1972–2022` 中，`SetPersistData` 先检查外层 `data.add_component_if_missing`。外层标记和组件记录自己的同名标记都存在，才会在 prefab `OnPreLoad` 前补齐缺失组件。只带内层标记的旧档，在遍历组件记录时才补装。随后分别调组件 `OnLoad`，最后调 prefab `OnLoad`。**组件之间没有可依赖的固定加载顺序。**
+
+另查宿主是否实际调用 `LoadPostPass`。它按本次存档中的键寻找当前组件的同名方法，最后调用 prefab `OnLoadPostPass`。新增组件没有对应存档键时，别指望其 postpass 一定运行。新档和缺字段的旧档都要有可用的构造默认值。
 
 若形态组件改变血量上限：保存足够恢复的数据（比例/合法基准等），`OnPreLoad` 提取迁移输入，在全部相关组件加载后统一恢复。不要依赖形态一定先于 health 加载，也不要为了刷新 HUD 给零血尸体正向 `DoDelta`。是否保存形态、死亡记录如何迁移按玩法和原版死亡流程决定。
 
@@ -72,7 +74,7 @@ Buff 的 `persists=false` 不等于一定不存档：当前 `debuffable:OnSave` 
 
 ## 当前源码检索入口
 
-- `entityscript.lua:648-662,1188-1261,1470-1529,1705-1771,1894-1988,2026-2036`：组件退出、事件/任务、保存和顺序。
+- `entityscript.lua:670–685,1214–1261,1540–1568,1738–1805,1936–2022`：组件退出、事件/任务、保存和顺序。
 - `components/debuff.lua:28-56`；`components/debuffable.lua:39-48,72-149`：刷新、detach、despawn、嵌套存档。
 - `util/sourcemodifierlist.lua:64-121`：按 source/key 管理、实体来源移除的自动清理。
 - `components/teleporter.lua:325-347,349-423`；`prefabs/pocketwatch_portal.lua:157-163`：在途计数、配对和保存、延后关闭。

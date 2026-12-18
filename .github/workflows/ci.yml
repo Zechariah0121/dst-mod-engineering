@@ -39,6 +39,7 @@ jobs:
         run: |
           python -B scripts/build_release.py
           python -B scripts/build_release.py --check
+          python -B tests/check_release_install.py
       - name: Test read-only knowledge retrieval
         working-directory: dst-kb-service
         run: python -B -m unittest discover -s tests -v

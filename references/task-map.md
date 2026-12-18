@@ -2,7 +2,7 @@
 
 先选当前要交付的功能，再读对应指南和少量登记记录。跨组件问题继续沿“输入 → 权威状态 → 消费 → 退出与恢复”补齐关键合同，具体读取方法见[复杂任务读取](complex-task-reading.md)。
 
-本地图基于当前 [CATALOG](../knowledge/CATALOG.json) 的310条记录整理，覆盖64条基础、13条 Native AI、110条 Native Core和123条机制研究。机制族438项 API 合同按登记记录的 `api_contracts` 计数；功能完成度与源码覆盖率尚无统一分母。每项列出的ID用于定向补读，可从[文件与命令入口](../docs/knowledge-integration.md)定位正文。未列出的主题可继续查目录，零命中时再核对目标源码。
+本地图基于当前 [CATALOG](../current/CATALOG.json) 的310条记录整理，覆盖64条基础、13条 Native AI、110条 Native Core和123条机制研究。机制族438项 API 合同按登记记录的 `api_contracts` 计数；功能完成度与源码覆盖率尚无统一分母。每项列出的ID用于定向补读，可从[文件与命令入口](../docs/knowledge-integration.md)定位正文。未列出的主题可继续查目录，零命中时再核对目标源码。
 
 默认 MCP 可直接使用 `get_entry(id=...)`，或先用 `lookup_api(symbol=...)` 再执行 `results[].followup`。命令行为 `run_kb.py review ID` / `run_kb.py review --api "符号"`，默认读取公共知识，无需准备来源。超预算时原样执行 `continuation`，也可按实际返回的 pointer 直接选对象。显式来源环境及证据展开按各自的来源校验要求执行。完整对象交付、来源核验、Coding 准入和游戏验证各按响应状态判断。
 

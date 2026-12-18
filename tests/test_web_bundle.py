@@ -40,7 +40,9 @@ class CompleteReleaseTests(unittest.TestCase):
             self.put('dst-kb-service/dst_kb/' + name, '{}\n')
         for name in ('contract_map.json', 'source_identity_map.json', 'source-manifest.json'):
             self.put('epoch-assets/759671/' + name, '{}\n')
-        self.put('source-epochs.json', json.dumps({'default_source_epoch': '759671', 'epochs': {'759671': {}}}))
+        target = {'game_version': '768513', 'archive_sha256': '1' * 64}
+        self.put('source-epochs.json', json.dumps({'default_source_epoch': '759671', 'epochs': {'759671': {}},
+                                                 'source_input_targets': [target]}))
         self.put('references/web-chat.md', '# Web use\n')
         self.put('templates/local-validation.md', '# Validation\n')
         self.put('examples/review.json', '{}\n')
@@ -49,6 +51,10 @@ class CompleteReleaseTests(unittest.TestCase):
             {'id': f'{family}-{index}', 'family': family, 'file': 'data/entries.json'}
             for family, count in bundle.EXPECTED_COUNTS.items() for index in range(count)]}
         self.put('knowledge/CATALOG.json', json.dumps(self.catalog))
+        for family in bundle.CURRENT:
+            entries = [{'id': r['id'], 'title': 'fixture'} for r in self.catalog['entries'] if r['family'] == family]
+            self.put('current/' + family + '.json', json.dumps(
+                target | {'format': 'dst-community/1', 'entries': entries, 'sources': {}}))
         self.manifest()
         self.output = self.source / 'dist/release'
 
@@ -76,7 +82,7 @@ class CompleteReleaseTests(unittest.TestCase):
                      'examples/stage4-timed-effect/scripts/unreviewed.lua',
                      'knowledge-history/old/data/entries.json', 'dst-engineering-kb/data/entries.json',
                      'compatibility/v0.1/data/entries.json', 'epoch-assets/756039/old.json',
-                     'references/secret.dat', 'dst-kb-service/config.local.json'):
+                     'references/secret.dat', 'current/draft.json', 'dst-kb-service/config.local.json'):
             self.put(path, 'DO NOT PACKAGE')
         outputs = bundle.make_outputs(self.source)
         self.assertEqual(set(outputs), {bundle.ARCHIVE, bundle.CHECKSUMS})
@@ -163,6 +169,7 @@ class CompleteReleaseTests(unittest.TestCase):
         self.assertEqual(self.cli(), 2)
 
     def test_check_is_read_only_and_owned_release_can_update(self):
+        self.assertEqual(self.cli('--refresh'), 0)
         self.assertEqual(self.cli('--check'), 1)
         self.assertFalse(self.output.exists())
         self.assertEqual(self.cli(), 0)
@@ -172,6 +179,8 @@ class CompleteReleaseTests(unittest.TestCase):
         self.assertEqual(self.cli('--check'), 1)
         self.assertEqual(bundle.existing_files(self.output), original)
         self.assertEqual(self.cli(), 0)
+        self.assertEqual(self.cli('--check'), 1)
+        self.assertEqual(self.cli('--refresh'), 0)
         self.assertEqual(self.cli('--check'), 0)
 
     def test_modified_or_unowned_outputs_are_preserved(self):

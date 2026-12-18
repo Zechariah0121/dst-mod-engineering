@@ -4,7 +4,13 @@
 
 ## 范围伤害和位面伤害
 
-原版已有 `combat:DoAreaAttack(target, range, weapon, validfn, stimuli, excludetags, onlyontarget)`。它排除普通范围分支中的主目标和攻击者，检查目标、发 `onareaattackother`、通过 `CalcDamage` 同时取得普通及特殊伤害。756039 的该链调用公共 `GetAttacked`；759671 的普通查询与 `onlyontarget` 分支调用 `GetAttacked_Internal(..., true)`。现成路径符合需求时优先复用；自定义形状须保留完整结算链。
+### 生命变化为什么提前返回
+
+768513 的 `components/health.lua:98–103,614–629` 只在构造时 `inst.isplayer` 为真时读取三项非致死配置。普通生物默认没有这些值。调用 `DoDelta` 时，须已有阈值、变化前生命比例不高于它，且 `cold` / `hot` 或 `hunger` 与对应开关匹配，才会在重定向前返回 0。这个判断没有检查增减方向，也不会把一次跨过阈值的伤害截到阈值。给自定义生物做保命效果，分别试阈值上方的一次重击、阈值上的持续伤害及治疗，记录实际生命差。
+
+### 范围攻击和目标筛选
+
+原版已有 `combat:DoAreaAttack(target, range, weapon, validfn, stimuli, excludetags, onlyontarget)`。它排除普通范围分支中的主目标和攻击者，检查目标、发 `onareaattackother`、通过 `CalcDamage` 同时取得普通及特殊伤害。756039 的该链调用公共 `GetAttacked`；759671 和 768513 的普通查询与 `onlyontarget` 分支调用 `GetAttacked_Internal(..., true)`。现成路径符合需求时优先复用；自定义形状须保留完整结算链。
 
 教程火腿棒例子直接替换 `weapon.onattack`、硬编码满新鲜伤害且遗漏特殊伤害；不能当可直接复用模板。叠加效果应保存原回调并按正确签名调用，检查空 target、目标有效性和组件。`IsValidTarget` 也不自动表达设计上的“不伤盟友/随从/同类”；将 PvP、阵营、随从、主目标重复伤害明确列入筛选。
 
@@ -69,6 +75,8 @@ target.components.combat.externaldamagemultipliers:RemoveModifier(source, "my_bu
 背包进度显示不是禁止使用。服务端行为执行前必须检查 charged。失败/中断是否消费、何时放电按项目政策和实际同步回调边界确定。包装 spellcaster/spellfn 保留全部参数与返回值，并按实际结果执行既定消费与冷却规则。组件原有 OnSave/OnLoad 保存剩余进度，旧档、读档重复初始化和特殊冷却检查按本次改动选择。
 
 ## 容器
+
+**取出失败先分清库存归属。** 768513 的 `components/inventory.lua:2160–2216,2518–2538` 对从个人库存取半格、指定数量、整格和装备槽取到手上检查 `self.isvisible`。装备槽这条路还要求无活动物品并通过动作阻断检查。它们与箱子自己的 `container` 操作有不同入口。也别用“能打开容器”推断所有动作都可用，[全动作阻断期间仍有一个即时翻找分支](ui-actions-controls.md#动作被整体阻断时还剩哪些入口)。
 
 在双方加载的代码中注册私有 `containers.params[widget_name]`，复用合适的原版 UI，明确 numslots/slotpos、type、itemtestfn。服务端添加 container、`WidgetSetup`；客户端确保 Replica 使用相同配置，先查看 `container_replica` 是否按 prefab 自动初始化，只有名称不同/特殊生命周期时按原版 OnEntityReplicated 模式补一次，不能一概要求重复设置。
 
